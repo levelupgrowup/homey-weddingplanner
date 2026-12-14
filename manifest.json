@@ -1,0 +1,25 @@
+{
+  "name": "Homey — All-in-One Wedding Planner",
+  "short_name": "Homey",
+  "description": "Aplikasi perencanaan pernikahan estetik dan terintegrasi untuk pasangan dan keluarga.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f8f4",
+  "theme_color": "#4f6f36",
+  "icons": [
+    {
+      "src": "./homey-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./homey-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
