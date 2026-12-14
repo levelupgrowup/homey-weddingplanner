@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v60 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner v62 by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -464,9 +464,11 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v60_data';
-    const SYNC_META_KEY = 'homey_planner_v60_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v62_data';
+    const SYNC_META_KEY = 'homey_planner_v62_sync_meta';
     const LEGACY_KEYS = [
+      'homey_planner_v61_data',
+      'homey_planner_v60_data',
       'homey_planner_v59_data',
       'homey_planner_v58_data',
       'homey_planner_v57_data',
@@ -500,6 +502,8 @@
       'homey_planner_v29_data'
     ];
     const LEGACY_SYNC_KEYS = [
+      'homey_planner_v61_sync_meta',
+      'homey_planner_v60_sync_meta',
       'homey_planner_v59_sync_meta',
       'homey_planner_v58_sync_meta',
       'homey_planner_v57_sync_meta',
@@ -522,6 +526,46 @@
       'homey_planner_v40_sync_meta'
     ];
     const DEFAULT_HERO_PHOTO = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=80';
+
+    /* ===================================================================== */
+    /* PWA INSTALL PROMPT HANDLER (ANDROID / CHROME / EDGE)                  */
+    /* ===================================================================== */
+    let _deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _deferredInstallPrompt = e;
+      if (state && state.activeModule === 'settings') {
+        renderActiveModule();
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      _deferredInstallPrompt = null;
+      showToast('Aplikasi Homey berhasil dipasang di layar utama!');
+      if (state && state.activeModule === 'settings') {
+        renderActiveModule();
+      }
+    });
+
+    async function triggerPwaInstallPrompt() {
+      if (!_deferredInstallPrompt) {
+        showToast('Gunakan tombol Bagikan (iPhone/iPad) atau titik tiga Chrome (Android) → Tambah ke Layar Utama');
+        return;
+      }
+      try {
+        _deferredInstallPrompt.prompt();
+        const choice = await _deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('Memasang Homey ke layar utama...');
+        }
+        _deferredInstallPrompt = null;
+        if (state && state.activeModule === 'settings') {
+          renderActiveModule();
+        }
+      } catch (err) {
+        showToast('Silakan pasang lewat menu browser → Tambah ke Layar Utama');
+      }
+    }
 
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -856,12 +900,11 @@
         const parsed = raw ? JSON.parse(raw) : {};
         return {
           roomCode: parsed.roomCode || '',
-          customFirebaseConfig: parsed.customFirebaseConfig || null,
           lastSyncAt: parsed.lastSyncAt || 0,
           syncStatus: parsed.roomCode ? 'connected' : 'local'
         };
       } catch (e) {
-        return { roomCode: '', customFirebaseConfig: null, lastSyncAt: 0, syncStatus: 'local' };
+        return { roomCode: '', lastSyncAt: 0, syncStatus: 'local' };
       }
     }
 
@@ -872,9 +915,6 @@
     }
 
     function getActiveFirebaseConfig() {
-      if (syncMeta.customFirebaseConfig && syncMeta.customFirebaseConfig.databaseURL) {
-        return syncMeta.customFirebaseConfig;
-      }
       if (HOMEY_FIREBASE_CONFIG && HOMEY_FIREBASE_CONFIG.databaseURL) {
         return HOMEY_FIREBASE_CONFIG;
       }
@@ -1016,7 +1056,7 @@
         syncMeta.syncStatus = 'error';
         saveSyncMeta();
         updateSyncStatusIndicators();
-        if (!silent) showToast('Gagal terhubung ke server Firebase. Periksa Rules database / internet.');
+        if (!silent) showToast('Gagal terhubung ke server. Periksa koneksi internet.');
         return false;
       }
     }
@@ -1261,44 +1301,6 @@
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     }
 
-    function saveCustomFirebaseConfigFromInput(rawText) {
-      const txt = String(rawText || '').trim();
-      if (!txt) {
-        syncMeta.customFirebaseConfig = null;
-        saveSyncMeta();
-        detachFirebaseRoomListener();
-        updateSyncStatusIndicators();
-        renderActiveModule();
-        showToast('Kembali menggunakan konfigurasi bawaan homey-wedding');
-        return;
-      }
-      try {
-        const matchObj = txt.match(/\{[\s\S]*\}/);
-        const objStr = matchObj ? matchObj[0] : txt;
-        const jsonNormalized = objStr
-          .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
-          .replace(/'/g, '"')
-          .replace(/,\s*}/g, '}');
-        const parsed = JSON.parse(jsonNormalized);
-        if (!parsed.databaseURL || !String(parsed.databaseURL).startsWith('http')) {
-          showToast('Pastikan teks mengandung databaseURL (https://...firebaseio.com)');
-          return;
-        }
-        syncMeta.customFirebaseConfig = parsed;
-        saveSyncMeta();
-        detachFirebaseRoomListener();
-        updateSyncStatusIndicators();
-        if (syncMeta.roomCode) {
-          pushStateToCoupleRoom(true);
-          startCoupleRoomListener();
-        }
-        renderActiveModule();
-        showToast('Konfigurasi Firebase berhasil disimpan & aktif!');
-      } catch (err) {
-        showToast('Format kode Firebase tidak terbaca. Salin bagian { apiKey: ..., databaseURL: ... }');
-      }
-    }
-
     function openCoupleSyncModal() {
       const code = syncMeta.roomCode;
       const hasFb = isFirebaseConfigured();
@@ -1317,22 +1319,12 @@
           Kelola persiapan pernikahan ${esc(p.brideNick)} &amp; ${esc(p.groomNick)} dari dua HP berbeda tanpa perlu email atau password. Cukup bagikan <strong>Kode Ruang Pasangan</strong>.
         </p>
 
-        ${!hasFb ? `
-          <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-xs space-y-1">
-            <div class="font-extrabold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-              <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
-              <span>Mode Pratinjau Lokal (Server Firebase Belum Dipasang)</span>
-            </div>
-            <p class="text-[11px] text-amber-800 dark:text-amber-200/90 leading-relaxed">
-              Kamu sudah bisa membuat &amp; menguji kode ruang sekarang. Agar sinkron lintas HP berbeda (Android/iPhone), tempelkan konfigurasi Firebase gratis di menu <strong>Pengaturan → Sinkron Berdua</strong>.
-            </p>
-          </div>
-        ` : `
+        ${hasFb ? `
           <div class="p-3 rounded-2xl btn-mint text-xs font-bold flex items-center gap-2">
             <i data-lucide="cloud-check" class="w-4 h-4 shrink-0"></i>
-            <span>Firebase Realtime Database (homey-wedding) Aktif</span>
+            <span>Server Sinkron Online Aktif (Siap Lintas Perangkat)</span>
           </div>
-        `}
+        ` : ''}
 
         ${code ? `
           <div class="p-4 rounded-2xl subtle-surface space-y-3 text-center">
@@ -2559,7 +2551,7 @@
     }
 
     /* ===================================================================== */
-    /* MODULE 2: BUDGET & CICILAN (SINGLE-COLUMN VERTICAL SIMULATOR V60)     */
+    /* MODULE 2: BUDGET & CICILAN (SINGLE-COLUMN VERTICAL SIMULATOR V62)     */
     /* ===================================================================== */
     function getGuestScaleLabel(guests) {
       if (guests === 0) return 'Akad Keluarga (0 Undangan)';
@@ -5061,7 +5053,7 @@
       const isSyncedIncluded = state.includeSeserahanMaharInBudget !== false;
       const hasFb = isFirebaseConfigured();
       const roomCode = syncMeta.roomCode;
-      const savedCfgStr = syncMeta.customFirebaseConfig ? JSON.stringify(syncMeta.customFirebaseConfig, null, 2) : '';
+      const isStandalonePwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
       const themes = [
         { id: 'olive', name: 'Olive', dot: '#4E7A34', desc: 'Hijau botanical sage segar & cerah' },
@@ -5168,6 +5160,69 @@
           </div>
 
           <div class="lg:col-span-5 space-y-5">
+            <!-- COLLAPSIBLE ACCORDION CARD FOR PWA HOME SCREEN INSTALLATION (CLOSED BY DEFAULT) -->
+            <details class="card-surface rounded-[26px] overflow-hidden group">
+              <summary class="p-5 sm:px-6 cursor-pointer select-none list-none flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/35 transition [&::-webkit-details-marker]:hidden">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-2xl btn-accent flex items-center justify-center shrink-0 shadow-2xs">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-[10px] font-extrabold uppercase tracking-widest" style="color: var(--gold);">INSTALL APLIKASI (PWA)</span>
+                      ${isStandalonePwa ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold btn-mint">Terpasang ✓</span>` : ''}
+                    </div>
+                    <h3 class="font-serif-ed text-lg sm:text-xl font-bold leading-snug truncate">Cara Pasang Aplikasi di Layar Utama</h3>
+                  </div>
+                </div>
+                <span class="w-8 h-8 rounded-full subtle-surface flex items-center justify-center shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">
+                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                </span>
+              </summary>
+
+              <div class="px-5 sm:px-6 pb-5 pt-3 border-t border-[var(--border)] space-y-3.5 text-xs">
+                <p class="leading-relaxed" style="color: var(--text-sec);">
+                  Pasang <strong>Homey</strong> langsung ke layar utama HP atau iPad agar terbuka layar penuh seperti aplikasi asli tanpa bar browser.
+                </p>
+
+                ${_deferredInstallPrompt ? `
+                  <button type="button" onclick="triggerPwaInstallPrompt()" class="w-full py-2.5 px-4 rounded-xl text-xs font-extrabold btn-accent inline-flex items-center justify-center gap-2 shadow-xs">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Install Aplikasi Sekarang</span>
+                  </button>
+                ` : ''}
+
+                <!-- iPhone & iPad (Safari) Steps -->
+                <div class="p-3.5 rounded-2xl subtle-surface space-y-2">
+                  <div class="font-extrabold flex items-center gap-1.5" style="color: var(--accent);">
+                    <i data-lucide="tablet-smartphone" class="w-4 h-4 shrink-0"></i>
+                    <span>iPhone &amp; iPad (Browser Safari)</span>
+                  </div>
+                  <ol class="list-decimal pl-4 space-y-1.5 leading-relaxed" style="color: var(--text-sec);">
+                    <li>Buka link aplikasi <strong>Homey</strong> menggunakan browser <strong>Safari</strong>.</li>
+                    <li>Ketuk ikon <strong>Bagikan / Share</strong> (kotak dengan panah ke atas) di bagian bawah atau kanan atas layar.</li>
+                    <li>Geser ke bawah lalu pilih <strong>Tambah ke Layar Utama</strong> (<em>Add to Home Screen</em>).</li>
+                    <li>Ketuk <strong>Tambah</strong> (<em>Add</em>) di pojok kanan atas—ikon <strong>Homey</strong> siap dibuka dari layar utama.</li>
+                  </ol>
+                </div>
+
+                <!-- Android (Chrome) Steps -->
+                <div class="p-3.5 rounded-2xl subtle-surface space-y-2">
+                  <div class="font-extrabold flex items-center gap-1.5" style="color: var(--accent);">
+                    <i data-lucide="smartphone" class="w-4 h-4 shrink-0"></i>
+                    <span>Android (Browser Google Chrome)</span>
+                  </div>
+                  <ol class="list-decimal pl-4 space-y-1.5 leading-relaxed" style="color: var(--text-sec);">
+                    <li>Buka link aplikasi <strong>Homey</strong> menggunakan browser <strong>Chrome</strong>.</li>
+                    <li>Ketuk ikon <strong>titik tiga (⋮)</strong> di pojok kanan atas layar.</li>
+                    <li>Pilih menu <strong>Install aplikasi</strong> (<em>Install app</em>) atau <strong>Tambahkan ke Layar utama</strong> (<em>Add to Home screen</em>).</li>
+                    <li>Konfirmasi dengan mengetuk <strong>Install / Tambah</strong> agar ikon <strong>Homey</strong> terpasang di layar depan.</li>
+                  </ol>
+                </div>
+              </div>
+            </details>
+
+            <!-- CLEAN COUPLE SYNC ROOM CARD (SERVER CREDENTIALS COMPLETELY HIDDEN FROM UI) -->
             <div class="card-surface rounded-[26px] p-5 sm:p-6 space-y-4">
               <div class="flex items-start justify-between gap-2">
                 <div>
@@ -5175,7 +5230,7 @@
                   <h3 class="font-serif-ed text-2xl font-bold mt-0.5">Sinkron Berdua (Kode Ruang)</h3>
                 </div>
                 <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${hasFb ? 'btn-mint' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'}">
-                  ${hasFb ? 'homey-wedding Aktif' : 'Mode Lokal'}
+                  ${hasFb ? 'Server Aktif' : 'Mode Lokal'}
                 </span>
               </div>
 
@@ -5206,21 +5261,6 @@
                   </button>
                 </div>
               `}
-
-              <details class="pt-2 border-t border-[var(--border)] text-xs">
-                <summary class="font-bold cursor-pointer select-none py-1" style="color: var(--accent);">
-                  Konfigurasi Server Firebase (homey-wedding) ▾
-                </summary>
-                <div class="mt-2.5 space-y-2.5">
-                  <p class="text-[11px] leading-relaxed" style="color: var(--text-sec);">
-                    Proyek <code>homey-wedding</code> (Singapore) sudah tertanam otomatis. Kamu juga bisa menimpa konfigurasi kustom bila diperlukan:
-                  </p>
-                  <textarea id="fb-config-textarea" rows="4" placeholder='${esc(JSON.stringify(HOMEY_FIREBASE_CONFIG, null, 2))}' class="w-full p-2.5 rounded-xl text-[11px] font-mono">${esc(savedCfgStr)}</textarea>
-                  <button type="button" onclick="saveCustomFirebaseConfigFromInput(document.getElementById('fb-config-textarea').value)" class="w-full py-2 rounded-xl text-xs font-bold pill-3d hover:border-[var(--accent)]">
-                    Simpan &amp; Terapkan Konfigurasi
-                  </button>
-                </div>
-              </details>
             </div>
 
             <div class="card-surface rounded-[26px] p-5 sm:p-6 space-y-4">
