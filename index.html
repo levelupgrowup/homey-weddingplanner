@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v64 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner v66 by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -339,7 +339,7 @@
                 <div class="text-[11px] font-medium mt-0.5" style="color: var(--text-sec);">@yourhomey_</div>
               </div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v64</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v66</span>
           </div>
 
           <!-- Couple Profile Card -->
@@ -403,7 +403,7 @@
 
         <!-- Subtle Brand Footer -->
         <footer class="pt-4 pb-2 text-center text-[11px]" style="color: var(--text-muted);">
-          Homey — All-in-One Wedding Planner v64 • by <span class="font-semibold">@yourhomey_</span>
+          Homey — All-in-One Wedding Planner v66 • by <span class="font-semibold">@yourhomey_</span>
         </footer>
       </div>
     </main>
@@ -464,21 +464,36 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v64_data';
-    const SYNC_META_KEY = 'homey_planner_v64_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v66_data';
+    const SYNC_META_KEY = 'homey_planner_v66_sync_meta';
     const LEGACY_KEYS = [
+      'homey_planner_v65_data',
+      'homey_planner_v64_data',
       'homey_planner_v63_data',
-      'homey_planner_v62_data',
-      'homey_planner_v61_data',
-      'homey_planner_v60_data'
+      'homey_planner_v62_data'
     ];
     const LEGACY_SYNC_KEYS = [
-      'homey_planner_v63_sync_meta',
-      'homey_planner_v62_sync_meta',
-      'homey_planner_v61_sync_meta',
-      'homey_planner_v60_sync_meta'
+      'homey_planner_v65_sync_meta',
+      'homey_planner_v64_sync_meta',
+      'homey_planner_v63_sync_meta'
     ];
     const DEFAULT_HERO_PHOTO = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=80';
+
+    /* Daftar array yang digabung berdasarkan `id` saat Couple Sync bersamaan */
+    const MERGEABLE_ARRAY_KEYS = [
+      'expenses',
+      'vendors',
+      'guests',
+      'tasks',
+      'kuaDocs',
+      'savingsPockets',
+      'savingsLogs',
+      'seserahan',
+      'maharItems',
+      'dresscodeCards',
+      'rundown',
+      'committee'
+    ];
 
     /* ===================================================================== */
     /* PWA INSTALL PROMPT HANDLER (ANDROID / CHROME / EDGE)                  */
@@ -521,7 +536,7 @@
     }
 
     /* ===================================================================== */
-    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v64)         */
+    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v66)         */
     /* ===================================================================== */
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -851,13 +866,14 @@
     ];
 
     /* ===================================================================== */
-    /* COUPLE SYNC ENGINE (FIREBASE REALTIME DB COMPAT + REST + BROADCAST)  */
+    /* COUPLE SYNC ENGINE v66: SMART MERGE BY ID + MERGE-BEFORE-PUSH         */
     /* ===================================================================== */
     const DEVICE_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
     let syncMeta = loadSyncMeta();
     let _syncPushTimer = null;
     let _syncPollTimer = null;
     let _isApplyingRemote = false;
+    let _isPushingNow = false;
     let _bc = null;
     let _fbDb = null;
     let _fbRoomRef = null;
@@ -905,7 +921,7 @@
       const cfg = getActiveFirebaseConfig();
       if (!cfg || !cfg.databaseURL || typeof window.firebase === 'undefined') return null;
       try {
-        const appName = 'homey_sync_app';
+        const appName = 'homey_sync_app_v66';
         const existing = window.firebase.apps.find(a => a.name === appName);
         const appInstance = existing || window.firebase.initializeApp(cfg, appName);
         _fbDb = window.firebase.database(appInstance);
@@ -938,6 +954,16 @@
       return `${base}/homey_rooms/${encodeURIComponent(roomCode)}.json`;
     }
 
+    function formatLastSyncLabel(ts) {
+      if (!ts) return 'Belum pernah';
+      try {
+        const d = new Date(Number(ts));
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      } catch (e) {
+        return '-';
+      }
+    }
+
     function updateSyncStatusIndicators() {
       const code = syncMeta.roomCode;
       const hasFb = isFirebaseConfigured();
@@ -950,13 +976,13 @@
       if (code) {
         if (syncMeta.syncStatus === 'syncing') {
           dotColor = 'bg-sky-400 animate-pulse';
-          tooltipText = `Menyinkronkan ruang ${code}...`;
+          tooltipText = `Menggabungkan & menyinkronkan ruang ${code}...`;
         } else if (syncMeta.syncStatus === 'error') {
           dotColor = 'bg-rose-500';
           tooltipText = `Gangguan jaringan • Ruang ${code}`;
         } else if (hasFb) {
           dotColor = 'bg-emerald-500';
-          tooltipText = `Terhubung Berdua • Ruang ${code}`;
+          tooltipText = `Sinkron Berdua Aktif • Ruang ${code} (Terakhir: ${formatLastSyncLabel(syncMeta.lastSyncAt)})`;
         } else {
           dotColor = 'bg-emerald-500';
           tooltipText = `Ruang Siap • ${code} (Mode Pratinjau)`;
@@ -972,26 +998,135 @@
       }
     }
 
+    /* ===================================================================== */
+    /* SMART ARRAY MERGE BY ID (CONCURRENT COUPLE EDIT PROTECTION)           */
+    /* ===================================================================== */
+    function mergeArraysById(localArr, remoteArr, localRootTs, remoteRootTs) {
+      const lList = Array.isArray(localArr) ? localArr : [];
+      const rList = Array.isArray(remoteArr) ? remoteArr : [];
+      if (!rList.length) return lList.map(x => ({ ...x }));
+      if (!lList.length) return rList.map(x => ({ ...x }));
+
+      const map = new Map();
+      const order = [];
+
+      // Insert remote items first
+      rList.forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const key = item.id ? String(item.id) : null;
+        if (!key) return;
+        if (!map.has(key)) order.push(key);
+        map.set(key, { ...item });
+      });
+
+      // Merge local items
+      lList.forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const key = item.id ? String(item.id) : null;
+        if (!key) return;
+        if (!map.has(key)) {
+          // Item created locally (not yet on remote) -> KEEP IT
+          order.push(key);
+          map.set(key, { ...item });
+        } else {
+          // Same ID exists on both -> pick the newer one by _updatedAt
+          const remoteItem = map.get(key);
+          const lTs = Number(item._updatedAt) || Number(localRootTs) || 0;
+          const rTs = Number(remoteItem._updatedAt) || Number(remoteRootTs) || 0;
+          if (lTs >= rTs) {
+            map.set(key, { ...remoteItem, ...item });
+          } else {
+            map.set(key, { ...item, ...remoteItem });
+          }
+        }
+      });
+
+      return order.map(k => map.get(k));
+    }
+
+    function mergeStateById(localState, remoteState) {
+      if (!remoteState || typeof remoteState !== 'object') return { ...localState };
+      if (!localState || typeof localState !== 'object') return { ...remoteState };
+
+      const localRootTs = Number(localState._updatedAt) || 0;
+      const remoteRootTs = Number(remoteState._updatedAt) || 0;
+      const localNewer = localRootTs >= remoteRootTs;
+
+      // Base scalar fields from newer root state
+      const base = localNewer
+        ? { ...remoteState, ...localState }
+        : { ...localState, ...remoteState };
+
+      // Preserve active module on this device
+      base.activeModule = localState.activeModule || base.activeModule || 'dashboard';
+
+      // Merge every array by `id` so concurrent additions/edits from both partners are kept
+      MERGEABLE_ARRAY_KEYS.forEach(key => {
+        if (Array.isArray(localState[key]) || Array.isArray(remoteState[key])) {
+          base[key] = mergeArraysById(
+            localState[key],
+            remoteState[key],
+            localRootTs,
+            remoteRootTs
+          );
+        }
+      });
+
+      // Merge masterCategories union
+      const catSet = new Set([
+        ...(Array.isArray(remoteState.masterCategories) ? remoteState.masterCategories : []),
+        ...(Array.isArray(localState.masterCategories) ? localState.masterCategories : []),
+        'Seserahan',
+        'Mahar'
+      ]);
+      base.masterCategories = Array.from(catSet);
+
+      // Merge categoryBudgets & seserahanCatBudgets objects
+      base.categoryBudgets = localNewer
+        ? { ...(remoteState.categoryBudgets || {}), ...(localState.categoryBudgets || {}) }
+        : { ...(localState.categoryBudgets || {}), ...(remoteState.categoryBudgets || {}) };
+
+      base.seserahanPlafon = localNewer
+        ? { ...(remoteState.seserahanPlafon || {}), ...(localState.seserahanPlafon || {}) }
+        : { ...(localState.seserahanPlafon || {}), ...(remoteState.seserahanPlafon || {}) };
+
+      base.seserahanCatBudgets = {
+        wanita: localNewer
+          ? { ...(remoteState.seserahanCatBudgets?.wanita || {}), ...(localState.seserahanCatBudgets?.wanita || {}) }
+          : { ...(localState.seserahanCatBudgets?.wanita || {}), ...(remoteState.seserahanCatBudgets?.wanita || {}) },
+        pria: localNewer
+          ? { ...(remoteState.seserahanCatBudgets?.pria || {}), ...(localState.seserahanCatBudgets?.pria || {}) }
+          : { ...(localState.seserahanCatBudgets?.pria || {}), ...(remoteState.seserahanCatBudgets?.pria || {}) }
+      };
+
+      base.profile = localNewer
+        ? { ...(remoteState.profile || {}), ...(localState.profile || {}) }
+        : { ...(localState.profile || {}), ...(remoteState.profile || {}) };
+
+      base._updatedAt = Math.max(localRootTs, remoteRootTs, Date.now());
+      base._updatedBy = DEVICE_CLIENT_ID;
+      return base;
+    }
+
     function scheduleCloudPush() {
       if (!syncMeta.roomCode || _isApplyingRemote) return;
       clearTimeout(_syncPushTimer);
       _syncPushTimer = setTimeout(() => {
         pushStateToCoupleRoom(true);
-      }, 650);
+      }, 450);
     }
 
     async function pushStateToCoupleRoom(silent = true) {
       const code = syncMeta.roomCode;
-      if (!code) return false;
+      if (!code || _isPushingNow) return false;
 
+      _isPushingNow = true;
       const nowTs = Date.now();
       state._updatedAt = nowTs;
       state._updatedBy = DEVICE_CLIENT_ID;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
 
       try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         localStorage.setItem(`homey_room_mirror_${code}`, JSON.stringify(state));
         if (_bc) _bc.postMessage({ type: 'ROOM_UPDATE', roomCode: code, sender: DEVICE_CLIENT_ID, payload: state });
       } catch (e) {}
@@ -1001,6 +1136,7 @@
         syncMeta.syncStatus = 'connected';
         saveSyncMeta();
         updateSyncStatusIndicators();
+        _isPushingNow = false;
         if (!silent) showToast(`Tersimpan ke ruang ${code} (Mode Pratinjau Lokal)`);
         return true;
       }
@@ -1010,22 +1146,51 @@
 
       try {
         const dbInst = getFirebaseCompatDatabase();
+        let finalStateToSave = state;
+
         if (dbInst) {
-          await dbInst.ref(`homey_rooms/${code}`).set(state);
+          // Merge-before-push using Firebase transaction for safe concurrent couple editing
+          const roomRef = dbInst.ref(`homey_rooms/${code}`);
+          const txResult = await roomRef.transaction(remoteData => {
+            if (!remoteData || typeof remoteData !== 'object') {
+              return state;
+            }
+            const merged = mergeStateById(state, remoteData);
+            return merged;
+          });
+
+          if (txResult && txResult.snapshot && txResult.snapshot.exists()) {
+            const committedVal = txResult.snapshot.val();
+            if (committedVal && typeof committedVal === 'object') {
+              finalStateToSave = committedVal;
+            }
+          }
         } else {
+          // REST fallback: pull -> merge -> put
           const url = getFirebaseRoomUrl(code);
-          const res = await fetch(url, {
+          const getRes = await fetch(url, { method: 'GET' });
+          if (getRes.ok) {
+            const remoteData = await getRes.json();
+            if (remoteData && typeof remoteData === 'object') {
+              finalStateToSave = mergeStateById(state, remoteData);
+            }
+          }
+          const putRes = await fetch(url, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(state)
+            body: JSON.stringify(finalStateToSave)
           });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
+          if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
         }
-        syncMeta.lastSyncAt = nowTs;
+
+        // Update local state silently if merge brought in partner's concurrent items
+        applyRemoteState(finalStateToSave, true);
+
+        syncMeta.lastSyncAt = Date.now();
         syncMeta.syncStatus = 'connected';
         saveSyncMeta();
         updateSyncStatusIndicators();
-        if (!silent) showToast(`Data berhasil disinkronkan ke ruang ${code}!`);
+        if (!silent) showToast(`Data digabung & tersinkron ke ruang ${code}!`);
         return true;
       } catch (err) {
         syncMeta.syncStatus = 'error';
@@ -1033,6 +1198,8 @@
         updateSyncStatusIndicators();
         if (!silent) showToast('Gagal terhubung ke server. Periksa koneksi internet.');
         return false;
+      } finally {
+        _isPushingNow = false;
       }
     }
 
@@ -1045,12 +1212,16 @@
         if (mirrorRaw) {
           try {
             const remoteData = JSON.parse(mirrorRaw);
-            applyRemoteState(remoteData);
+            const merged = isInitialJoin ? remoteData : mergeStateById(state, remoteData);
+            applyRemoteState(merged);
             return true;
           } catch (e) {}
         }
         return !isInitialJoin;
       }
+
+      syncMeta.syncStatus = 'syncing';
+      updateSyncStatusIndicators();
 
       try {
         let remoteData = null;
@@ -1065,12 +1236,21 @@
           remoteData = await res.json();
         }
         if (!remoteData || typeof remoteData !== 'object') {
+          syncMeta.syncStatus = 'connected';
+          updateSyncStatusIndicators();
           return false;
         }
-        const localTs = Number(state._updatedAt) || 0;
-        const remoteTs = Number(remoteData._updatedAt) || 0;
-        if (isInitialJoin || (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID)) {
+
+        if (isInitialJoin) {
           applyRemoteState(remoteData);
+        } else {
+          const localTs = Number(state._updatedAt) || 0;
+          const remoteTs = Number(remoteData._updatedAt) || 0;
+          if (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID) {
+            const merged = mergeStateById(state, remoteData);
+            applyRemoteState(merged);
+            showToast('Data terbaru dari pasangan otomatis digabungkan!');
+          }
         }
         syncMeta.lastSyncAt = Date.now();
         syncMeta.syncStatus = 'connected';
@@ -1086,7 +1266,7 @@
       }
     }
 
-    function applyRemoteState(remoteData) {
+    function applyRemoteState(remoteData, skipToast = false) {
       if (!remoteData || typeof remoteData !== 'object') return;
       _isApplyingRemote = true;
       try {
@@ -1166,8 +1346,9 @@
         _bc.onmessage = ev => {
           const msg = ev.data;
           if (msg && msg.type === 'ROOM_UPDATE' && msg.roomCode === syncMeta.roomCode && msg.sender !== DEVICE_CLIENT_ID) {
-            applyRemoteState(msg.payload);
-            showToast('Pembaruan dari perangkat pasangan diterima');
+            const merged = mergeStateById(state, msg.payload);
+            applyRemoteState(merged);
+            showToast('Pembaruan bersamaan dari pasangan digabungkan!');
           }
         };
       }
@@ -1189,8 +1370,9 @@
             const localTs = Number(state._updatedAt) || 0;
             const remoteTs = Number(remoteData._updatedAt) || 0;
             if (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID) {
-              applyRemoteState(remoteData);
-              showToast('Data baru dari pasangan tersinkron!');
+              const merged = mergeStateById(state, remoteData);
+              applyRemoteState(merged);
+              showToast('Data baru dari pasangan tersinkron otomatis!');
             }
             syncMeta.lastSyncAt = Date.now();
             syncMeta.syncStatus = 'connected';
@@ -1209,6 +1391,16 @@
           }
         }, 4500);
       }
+    }
+
+    let _lastAutoPullAt = 0;
+    function triggerAutoSyncPull() {
+      if (!syncMeta.roomCode) return;
+      const now = Date.now();
+      if (now - _lastAutoPullAt < 1800) return;
+      _lastAutoPullAt = now;
+      pullStateFromCoupleRoom(syncMeta.roomCode, false);
+      startCoupleRoomListener();
     }
 
     async function createCoupleSyncRoom() {
@@ -1272,7 +1464,7 @@
     function shareCoupleRoomWA() {
       if (!syncMeta.roomCode) return;
       const p = state.profile;
-      const msg = `Halo sayang! Yuk kelola persiapan pernikahan kita (${p.brideNick} & ${p.groomNick}) bareng di *Homey Wedding Planner*.\n\n1. Buka aplikasi Homey\n2. Klik ikon awan di pojok kanan atas (atau masuk ke *Pengaturan → Sinkron Berdua*)\n3. Pilih *Gabung Kode Ruang* dan masukkan kode:\n\n*${syncMeta.roomCode}*\n\nSemua data budget, vendor, tamu & seserahan langsung sinkron otomatis di HP kita berdua!`;
+      const msg = `Halo sayang! Yuk kelola persiapan pernikahan kita (${p.brideNick} & ${p.groomNick}) bareng di *Homey Wedding Planner*.\n\n1. Buka aplikasi Homey\n2. Klik ikon awan di pojok kanan atas (atau masuk ke *Pengaturan → Sinkron Berdua*)\n3. Pilih *Gabung Kode Ruang* dan masukkan kode:\n\n*${syncMeta.roomCode}*\n\nSemua data budget, vendor, tamu & seserahan langsung sinkron otomatis & aman diisi bersamaan!`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     }
 
@@ -1284,20 +1476,23 @@
       openModal(`
         <div class="flex items-center justify-between gap-2">
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-widest" style="color: var(--gold);">COUPLE SYNC ROOM</span>
-            <h3 class="font-serif-ed text-2xl font-bold">Sinkron Berdua (Tanpa Login)</h3>
+            <span class="text-[10px] font-extrabold uppercase tracking-widest" style="color: var(--gold);">COUPLE SYNC ROOM • v66</span>
+            <h3 class="font-serif-ed text-2xl font-bold">Sinkron Berdua (Isi Bersamaan)</h3>
           </div>
           <button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
 
         <p class="text-xs leading-relaxed" style="color: var(--text-sec);">
-          Kelola persiapan pernikahan ${esc(p.brideNick)} &amp; ${esc(p.groomNick)} dari dua HP berbeda tanpa perlu email atau password. Cukup bagikan <strong>Kode Ruang Pasangan</strong>.
+          Kelola persiapan pernikahan ${esc(p.brideNick)} &amp; ${esc(p.groomNick)} dari dua HP berbeda tanpa login. Fitur <strong>Smart Merge per ID</strong> menggabungkan data otomatis sehingga aman diisi bersamaan tanpa saling menimpa.
         </p>
 
         ${hasFb ? `
-          <div class="p-3 rounded-2xl btn-mint text-xs font-bold flex items-center gap-2">
-            <i data-lucide="cloud-check" class="w-4 h-4 shrink-0"></i>
-            <span>Server Sinkron Online Aktif (Siap Lintas Perangkat)</span>
+          <div class="p-3 rounded-2xl btn-mint text-xs font-bold flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-2">
+              <i data-lucide="cloud-check" class="w-4 h-4 shrink-0"></i>
+              <span>Server Sinkron Real-Time Aktif</span>
+            </span>
+            <span class="text-[10px] num-clean opacity-90">${syncMeta.lastSyncAt ? 'Update ' + formatLastSyncLabel(syncMeta.lastSyncAt) : 'Siap'}</span>
           </div>
         ` : ''}
 
@@ -1322,7 +1517,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
             <button type="button" onclick="pushStateToCoupleRoom(false)" class="px-3.5 py-2 rounded-xl font-bold btn-accent inline-flex items-center gap-1.5">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span>Sinkronkan Sekarang</span>
+              <span>Gabung &amp; Sinkronkan</span>
             </button>
             <button type="button" onclick="disconnectCoupleSyncRoom()" class="px-3.5 py-2 rounded-xl font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
               Putuskan Sambungan
@@ -1985,6 +2180,7 @@
           state.expenses[existingIdx].actual = contractAmt;
           state.expenses[existingIdx].paid = paidAmt;
           state.expenses[existingIdx].dueNote = paidAmt >= contractAmt && contractAmt > 0 ? 'Lunas' : 'DP / Termin Vendor';
+          state.expenses[existingIdx]._updatedAt = Date.now();
         } else {
           state.expenses.unshift({
             id: 'e_vn_' + Date.now(),
@@ -1994,7 +2190,8 @@
             est: contractAmt,
             actual: contractAmt,
             paid: paidAmt,
-            dueNote: paidAmt >= contractAmt && contractAmt > 0 ? 'Lunas' : 'DP / Termin Vendor'
+            dueNote: paidAmt >= contractAmt && contractAmt > 0 ? 'Lunas' : 'DP / Termin Vendor',
+            _updatedAt: Date.now()
           });
         }
         if (!silentToast) showToast(`"${v.name}" dipilih & otomatis tercatat di Budget!`);
@@ -2158,7 +2355,6 @@
       const oldCode = state.currency || 'IDR';
       if (oldCode === newCode) return;
 
-      // 1. Convert Budget & Category Budgets
       state.targetBudget = convertAmountValue(state.targetBudget, oldCode, newCode);
       if (state.categoryBudgets && typeof state.categoryBudgets === 'object') {
         const nextCatBdg = {};
@@ -2168,41 +2364,41 @@
         state.categoryBudgets = nextCatBdg;
       }
 
-      // 2. Convert Expenses
       if (Array.isArray(state.expenses)) {
         state.expenses = state.expenses.map(e => ({
           ...e,
           est: convertAmountValue(e.est, oldCode, newCode),
           actual: convertAmountValue(e.actual, oldCode, newCode),
-          paid: convertAmountValue(e.paid, oldCode, newCode)
+          paid: convertAmountValue(e.paid, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
 
-      // 3. Convert Vendors
       if (Array.isArray(state.vendors)) {
         state.vendors = state.vendors.map(v => ({
           ...v,
           contract: convertAmountValue(v.contract, oldCode, newCode),
-          paid: convertAmountValue(v.paid, oldCode, newCode)
+          paid: convertAmountValue(v.paid, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
 
-      // 4. Convert Savings Goal, Pockets & Logs
       state.savingsGoal = convertAmountValue(state.savingsGoal, oldCode, newCode);
       if (Array.isArray(state.savingsPockets)) {
         state.savingsPockets = state.savingsPockets.map(pk => ({
           ...pk,
-          targetShare: convertAmountValue(pk.targetShare, oldCode, newCode)
+          targetShare: convertAmountValue(pk.targetShare, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
       if (Array.isArray(state.savingsLogs)) {
         state.savingsLogs = state.savingsLogs.map(log => ({
           ...log,
-          amount: convertAmountValue(log.amount, oldCode, newCode)
+          amount: convertAmountValue(log.amount, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
 
-      // 5. Convert Seserahan Plafon, Category Budgets & Items
       if (state.seserahanPlafon) {
         state.seserahanPlafon = {
           wanita: convertAmountValue(state.seserahanPlafon.wanita, oldCode, newCode),
@@ -2227,24 +2423,25 @@
       if (Array.isArray(state.seserahan)) {
         state.seserahan = state.seserahan.map(it => ({
           ...it,
-          price: convertAmountValue(it.price, oldCode, newCode)
+          price: convertAmountValue(it.price, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
 
-      // 6. Convert Mahar Items
       if (Array.isArray(state.maharItems)) {
         state.maharItems = state.maharItems.map(m => ({
           ...m,
           budget: convertAmountValue(m.budget, oldCode, newCode),
-          actual: convertAmountValue(m.actual, oldCode, newCode)
+          actual: convertAmountValue(m.actual, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
 
-      // 7. Convert KUA Docs Fees
       if (Array.isArray(state.kuaDocs)) {
         state.kuaDocs = state.kuaDocs.map(d => ({
           ...d,
-          fee: convertAmountValue(d.fee, oldCode, newCode)
+          fee: convertAmountValue(d.fee, oldCode, newCode),
+          _updatedAt: Date.now()
         }));
       }
 
@@ -4087,6 +4284,7 @@
       if (!g) return;
       g.sent = !g.sent;
       g.sendStatus = g.sent ? 'Sudah Terkirim' : 'Belum Terkirim';
+      g._updatedAt = Date.now();
       saveState(true);
       renderActiveModule();
       showToast(g.sent ? `Undangan "${g.name}" ditandai Terkirim` : `Status "${g.name}" diubah ke Belum Terkirim`);
@@ -4102,6 +4300,7 @@
       if (!g.sent) {
         g.sent = true;
         g.sendStatus = 'Sudah Terkirim';
+        g._updatedAt = Date.now();
         saveState(true);
         renderActiveModule();
       }
@@ -5314,7 +5513,7 @@
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <span class="text-[10px] font-bold uppercase tracking-widest" style="color: var(--gold);">COUPLE SYNC ROOM</span>
-                  <h3 class="font-serif-ed text-2xl font-bold mt-0.5">Sinkron Berdua (Kode Ruang)</h3>
+                  <h3 class="font-serif-ed text-2xl font-bold mt-0.5">Sinkron Berdua (Isi Bersamaan)</h3>
                 </div>
                 <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${hasFb ? 'btn-mint' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'}">
                   ${hasFb ? 'Server Aktif' : 'Mode Lokal'}
@@ -5322,7 +5521,7 @@
               </div>
 
               <p class="text-xs leading-relaxed" style="color: var(--text-sec);">
-                Pasangan wanita &amp; pria bisa mengisi dan memantau data dari HP masing-masing tanpa email/password menggunakan <strong>Kode Ruang Pasangan</strong>.
+                Pasangan wanita &amp; pria bisa mengisi dan memantau data dari HP masing-masing secara <strong>bersamaan</strong> tanpa saling menimpa menggunakan <strong>Kode Ruang Pasangan</strong>.
               </p>
 
               ${roomCode ? `
@@ -5549,12 +5748,14 @@
 
       const resetKuaDocs = (Array.isArray(state.kuaDocs) && state.kuaDocs.length ? state.kuaDocs : def.kuaDocs).map(doc => ({
         ...doc,
-        status: 'Belum Diurus'
+        status: 'Belum Diurus',
+        _updatedAt: Date.now()
       }));
 
       const resetTasks = (Array.isArray(state.tasks) && state.tasks.length ? state.tasks : def.tasks).map(task => ({
         ...task,
-        done: false
+        done: false,
+        _updatedAt: Date.now()
       }));
 
       const zeroCategoryBudgets = {};
@@ -5711,7 +5912,8 @@
         category: cat,
         title: title,
         bullets: bullets,
-        photos: []
+        photos: [],
+        _updatedAt: Date.now()
       });
       ui.mbAddCardOpen = false;
       if (ui.mbCatFilter !== 'ALL' && ui.mbCatFilter !== cat) ui.mbCatFilter = cat;
@@ -5743,6 +5945,7 @@
         state.dresscodeCards[idx].category = document.getElementById('ed-dccat').value.trim() || 'Busana & Attire';
         state.dresscodeCards[idx].title = document.getElementById('ed-dctitle').value.trim();
         state.dresscodeCards[idx].bullets = parseBulletText(document.getElementById('ed-dcbullets').value);
+        state.dresscodeCards[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -5766,6 +5969,7 @@
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             if (!dc.photos) dc.photos = [];
             dc.photos.push(canvas.toDataURL('image/jpeg', 0.74));
+            dc._updatedAt = Date.now();
             saveState(); renderActiveModule();
           };
           img.src = e.target.result;
@@ -5773,7 +5977,7 @@
         reader.readAsDataURL(file);
       });
     }
-    function removeDresscodePhoto(id, idx) { const dc = state.dresscodeCards.find(x => x.id === id); if (dc && dc.photos) { dc.photos.splice(idx, 1); saveState(); renderActiveModule(); } }
+    function removeDresscodePhoto(id, idx) { const dc = state.dresscodeCards.find(x => x.id === id); if (dc && dc.photos) { dc.photos.splice(idx, 1); dc._updatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function openLightbox(src, title) {
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-xl font-bold">${esc(title)}</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
@@ -5811,8 +6015,8 @@
       const newName = (document.getElementById('ed-mcat-name').value || '').trim();
       if (!newName || newName === oldName) { closeModal(); return; }
       state.masterCategories = getAllCategories().map(c => c === oldName ? newName : c);
-      state.expenses.forEach(exp => { if (exp.category === oldName) exp.category = newName; });
-      state.vendors.forEach(ven => { if (ven.category === oldName) ven.category = newName; });
+      state.expenses.forEach(exp => { if (exp.category === oldName) { exp.category = newName; exp._updatedAt = Date.now(); } });
+      state.vendors.forEach(ven => { if (ven.category === oldName) { ven.category = newName; ven._updatedAt = Date.now(); } });
       if (state.categoryBudgets && state.categoryBudgets.hasOwnProperty(oldName)) {
         state.categoryBudgets[newName] = state.categoryBudgets[oldName];
         delete state.categoryBudgets[oldName];
@@ -5846,7 +6050,8 @@
         name: nameVal,
         accountNo: accVal,
         bank: accVal.split('•')[0].trim() || 'Tabungan',
-        targetShare: tgtVal
+        targetShare: tgtVal,
+        _updatedAt: Date.now()
       });
       saveState(); renderActiveModule();
     }
@@ -5910,6 +6115,7 @@
         if (it.status === 'Done' && !it.purchaseDate) {
           it.purchaseDate = new Date().toISOString().split('T')[0];
         }
+        it._updatedAt = Date.now();
         saveState(); renderActiveModule();
       }
     }
@@ -5920,6 +6126,7 @@
         if (field === 'status' && val === 'Done' && !it.purchaseDate) {
           it.purchaseDate = new Date().toISOString().split('T')[0];
         }
+        it._updatedAt = Date.now();
         saveState(); renderActiveModule();
       }
     }
@@ -5941,7 +6148,8 @@
         link: document.getElementById('ss-link').value.trim(),
         qty: qty,
         unit: document.getElementById('ss-unit').value.trim() || '1',
-        price: priceVal
+        price: priceVal,
+        _updatedAt: Date.now()
       });
       ui.sesActiveParty = sideVal;
       ui.sesCollapsedCats[catVal] = false;
@@ -5992,6 +6200,7 @@
         state.seserahan[idx].qty = Math.max(1, Number(document.getElementById('ed-ssqty').value) || 1);
         state.seserahan[idx].unit = document.getElementById('ed-ssunit').value.trim() || '1';
         state.seserahan[idx].price = Math.max(0, Number(document.getElementById('ed-ssprice').value) || 0);
+        state.seserahan[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6009,11 +6218,11 @@
         </form>
       `);
     }
-    function toggleMaharDone(id) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = m.status === 'Sudah Siap' ? 'Belum Dibeli' : 'Sudah Siap'; saveState(); renderActiveModule(); } }
-    function updateMaharStatus(id, val) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = val; saveState(); renderActiveModule(); } }
+    function toggleMaharDone(id) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = m.status === 'Sudah Siap' ? 'Belum Dibeli' : 'Sudah Siap'; m._updatedAt = Date.now(); saveState(); renderActiveModule(); } }
+    function updateMaharStatus(id, val) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = val; m._updatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function addMaharItem(e) {
       e.preventDefault();
-      state.maharItems.push({ id: 'mh' + Date.now(), type: document.getElementById('mh-type').value, name: document.getElementById('mh-name').value.trim(), spec: document.getElementById('mh-spec').value.trim(), vendor: document.getElementById('mh-vendor').value.trim(), link: '', budget: Math.max(0, Number(document.getElementById('mh-budget').value) || 0), actual: Math.max(0, Number(document.getElementById('mh-actual').value) || 0), status: document.getElementById('mh-status').value, note: document.getElementById('mh-note').value.trim() });
+      state.maharItems.push({ id: 'mh' + Date.now(), type: document.getElementById('mh-type').value, name: document.getElementById('mh-name').value.trim(), spec: document.getElementById('mh-spec').value.trim(), vendor: document.getElementById('mh-vendor').value.trim(), link: '', budget: Math.max(0, Number(document.getElementById('mh-budget').value) || 0), actual: Math.max(0, Number(document.getElementById('mh-actual').value) || 0), status: document.getElementById('mh-status').value, note: document.getElementById('mh-note').value.trim(), _updatedAt: Date.now() });
       ui.maharDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6044,6 +6253,7 @@
         state.maharItems[idx].actual = Math.max(0, Number(document.getElementById('ed-mhact').value) || 0);
         state.maharItems[idx].status = document.getElementById('ed-mhstat').value;
         state.maharItems[idx].note = document.getElementById('ed-mhnote').value.trim();
+        state.maharItems[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6065,7 +6275,7 @@
       const act = Math.max(0, Number(document.getElementById('exp-actual').value) || 0);
       const paid = Math.max(0, Number(document.getElementById('exp-paid').value) || 0);
       const catVal = document.getElementById('exp-cat').value;
-      state.expenses.unshift({ id: 'e' + Date.now(), category: catVal, item: document.getElementById('exp-item').value.trim(), est: act, actual: act, paid: paid, dueNote: paid >= act && act > 0 ? 'Lunas' : 'Termin Berikutnya' });
+      state.expenses.unshift({ id: 'e' + Date.now(), category: catVal, item: document.getElementById('exp-item').value.trim(), est: act, actual: act, paid: paid, dueNote: paid >= act && act > 0 ? 'Lunas' : 'Termin Berikutnya', _updatedAt: Date.now() });
       ui.budgetExpandedCats[catVal] = true;
       ui.budgetDrawerOpen = false;
       saveState(); renderActiveModule();
@@ -6096,12 +6306,14 @@
         state.expenses[idx].actual = act;
         state.expenses[idx].paid = paid;
         state.expenses[idx].dueNote = document.getElementById('ed-edue').value.trim();
+        state.expenses[idx]._updatedAt = Date.now();
 
         if (state.expenses[idx].vendorId) {
           const v = state.vendors.find(vn => vn.id === state.expenses[idx].vendorId);
           if (v) {
             v.contract = act;
             v.paid = paid;
+            v._updatedAt = Date.now();
           }
         }
       }
@@ -6121,7 +6333,7 @@
     }
     function addSavingsPocket(e) {
       e.preventDefault();
-      state.savingsPockets.push({ id: 'pk' + Date.now(), name: document.getElementById('pk-name').value.trim(), accountNo: document.getElementById('pk-acc').value.trim(), bank: document.getElementById('pk-acc').value.split('•')[0].trim() || 'Rekening', targetShare: Math.max(0, Number(document.getElementById('pk-target').value) || 0) });
+      state.savingsPockets.push({ id: 'pk' + Date.now(), name: document.getElementById('pk-name').value.trim(), accountNo: document.getElementById('pk-acc').value.trim(), bank: document.getElementById('pk-acc').value.split('•')[0].trim() || 'Rekening', targetShare: Math.max(0, Number(document.getElementById('pk-target').value) || 0), _updatedAt: Date.now() });
       ui.pocketDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6145,6 +6357,7 @@
         state.savingsPockets[idx].name = document.getElementById('ed-pkname').value.trim();
         state.savingsPockets[idx].accountNo = document.getElementById('ed-pkacc').value.trim();
         state.savingsPockets[idx].targetShare = Math.max(0, Number(document.getElementById('ed-pktgt').value) || 0);
+        state.savingsPockets[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6156,7 +6369,7 @@
 
     function addSavingsLog(e) {
       e.preventDefault();
-      state.savingsLogs.unshift({ id: 'sl' + Date.now(), type: document.getElementById('sv-type').value, who: document.getElementById('sv-who').value, pocketId: document.getElementById('sv-pocket').value, amount: Math.max(0, Number(document.getElementById('sv-amount').value) || 0), date: document.getElementById('sv-date').value, note: document.getElementById('sv-note').value.trim() });
+      state.savingsLogs.unshift({ id: 'sl' + Date.now(), type: document.getElementById('sv-type').value, who: document.getElementById('sv-who').value, pocketId: document.getElementById('sv-pocket').value, amount: Math.max(0, Number(document.getElementById('sv-amount').value) || 0), date: document.getElementById('sv-date').value, note: document.getElementById('sv-note').value.trim(), _updatedAt: Date.now() });
       ui.savingsDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6188,15 +6401,16 @@
         state.savingsLogs[idx].pocketId = document.getElementById('ed-svpk').value;
         state.savingsLogs[idx].amount = Math.max(0, Number(document.getElementById('ed-svamt').value) || 0);
         state.savingsLogs[idx].note = document.getElementById('ed-svnote').value.trim();
+        state.savingsLogs[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
     function deleteSavingsLog(id) { state.savingsLogs = state.savingsLogs.filter(x => x.id !== id); saveState(); renderActiveModule(); }
 
-    function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; saveState(); renderActiveModule(); } }
+    function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; t._updatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function addTask(e) {
       e.preventDefault();
-      state.tasks.unshift({ id: 't' + Date.now(), phase: document.getElementById('task-phase').value, title: document.getElementById('task-title').value.trim(), pic: document.getElementById('task-pic').value.trim() || 'Salsa & Rafli', done: false });
+      state.tasks.unshift({ id: 't' + Date.now(), phase: document.getElementById('task-phase').value, title: document.getElementById('task-title').value.trim(), pic: document.getElementById('task-pic').value.trim() || 'Salsa & Rafli', done: false, _updatedAt: Date.now() });
       ui.timelineDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6220,16 +6434,17 @@
         state.tasks[idx].phase = document.getElementById('ed-tphase').value;
         state.tasks[idx].title = document.getElementById('ed-ttitle').value.trim();
         state.tasks[idx].pic = document.getElementById('ed-tpic').value.trim();
+        state.tasks[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
     function deleteTask(id) { state.tasks = state.tasks.filter(x => x.id !== id); saveState(); renderActiveModule(); }
 
-    function toggleKuaDoc(id) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = d.status === 'Selesai / Terbit' ? 'Belum Diurus' : 'Selesai / Terbit'; saveState(); renderActiveModule(); } }
-    function updateKuaStatus(id, val) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = val; saveState(); renderActiveModule(); } }
+    function toggleKuaDoc(id) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = d.status === 'Selesai / Terbit' ? 'Belum Diurus' : 'Selesai / Terbit'; d._updatedAt = Date.now(); saveState(); renderActiveModule(); } }
+    function updateKuaStatus(id, val) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = val; d._updatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function addKuaDoc(e) {
       e.preventDefault();
-      state.kuaDocs.push({ id: 'k' + Date.now(), title: document.getElementById('kua-title').value.trim(), sub: '', party: document.getElementById('kua-party').value, office: document.getElementById('kua-office').value.trim(), target: document.getElementById('kua-target').value.trim(), fee: Math.max(0, Number(document.getElementById('kua-fee').value) || 0), status: 'Belum Diurus' });
+      state.kuaDocs.push({ id: 'k' + Date.now(), title: document.getElementById('kua-title').value.trim(), sub: '', party: document.getElementById('kua-party').value, office: document.getElementById('kua-office').value.trim(), target: document.getElementById('kua-target').value.trim(), fee: Math.max(0, Number(document.getElementById('kua-fee').value) || 0), status: 'Belum Diurus', _updatedAt: Date.now() });
       ui.kuaDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6238,8 +6453,8 @@
       const kuaCat = getAllCategories().find(c => c.toLowerCase().includes('kua') || c.toLowerCase().includes('administrasi')) || 'KUA & Administrasi';
       if (!state.masterCategories.includes(kuaCat)) state.masterCategories.push(kuaCat);
       const idx = state.expenses.findIndex(e => e.category === kuaCat);
-      if (idx > -1) { state.expenses[idx].actual = totalCost; state.expenses[idx].est = totalCost; }
-      else { state.expenses.push({ id: 'e' + Date.now(), category: kuaCat, item: 'Biaya PNBP KUA & Berkas Nikah', est: totalCost, actual: totalCost, paid: 0, dueNote: 'Saat Rafak KUA' }); }
+      if (idx > -1) { state.expenses[idx].actual = totalCost; state.expenses[idx].est = totalCost; state.expenses[idx]._updatedAt = Date.now(); }
+      else { state.expenses.push({ id: 'e' + Date.now(), category: kuaCat, item: 'Biaya PNBP KUA & Berkas Nikah', est: totalCost, actual: totalCost, paid: 0, dueNote: 'Saat Rafak KUA', _updatedAt: Date.now() }); }
       saveState(true);
       showToast('Biaya KUA berhasil disinkronkan ke Budget!');
     }
@@ -6258,7 +6473,8 @@
         contract: Math.max(0, Number(document.getElementById('ven-contract').value) || 0),
         paid: Math.max(0, Number(document.getElementById('ven-paid').value) || 0),
         status: statusVal,
-        notes: document.getElementById('ven-notes').value.trim()
+        notes: document.getElementById('ven-notes').value.trim(),
+        _updatedAt: Date.now()
       });
       ui.vendorDrawerOpen = false;
       if (statusVal === 'Deal') {
@@ -6270,6 +6486,7 @@
       const v = state.vendors.find(x => x.id === id);
       if (v) {
         v.status = val;
+        v._updatedAt = Date.now();
         syncVendorToBudgetAutomatic(id, false);
         saveState(true);
         renderActiveModule();
@@ -6306,6 +6523,7 @@
         state.vendors[idx].contract = Math.max(0, Number(document.getElementById('ed-vcon').value) || 0);
         state.vendors[idx].paid = Math.max(0, Number(document.getElementById('ed-vpaid').value) || 0);
         state.vendors[idx].notes = document.getElementById('ed-vnotes').value.trim();
+        state.vendors[idx]._updatedAt = Date.now();
         syncVendorToBudgetAutomatic(id, true);
       }
       saveState(); closeModal(); renderActiveModule();
@@ -6336,7 +6554,8 @@
         inviteType: document.getElementById('gst-type').value,
         sent: isSent,
         sendStatus: isSent ? 'Sudah Terkirim' : 'Belum Terkirim',
-        rsvp: document.getElementById('gst-rsvp').value
+        rsvp: document.getElementById('gst-rsvp').value,
+        _updatedAt: Date.now()
       });
       ui.guestDrawerOpen = false;
       saveState(); renderActiveModule();
@@ -6348,6 +6567,7 @@
         if (field === 'sendStatus') {
           g.sent = val === 'Sudah Terkirim';
         }
+        g._updatedAt = Date.now();
         saveState(); renderActiveModule();
       }
     }
@@ -6381,6 +6601,7 @@
         state.guests[idx].adults = Math.max(0, Number(document.getElementById('ed-gad').value) || 0);
         state.guests[idx].kids = Math.max(0, Number(document.getElementById('ed-gkd').value) || 0);
         state.guests[idx].rsvp = document.getElementById('ed-grsvp').value;
+        state.guests[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6400,7 +6621,7 @@
       const toMin = s => { const [h, m] = s.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
       const fromMin = m => { const norm = ((m % 1440) + 1440) % 1440; return String(Math.floor(norm / 60)).padStart(2, '0') + ':' + String(norm % 60).padStart(2, '0'); };
       const delta = toMin(targetStr) - toMin(state.rundown[0].start);
-      state.rundown.forEach(r => { r.start = fromMin(toMin(r.start) + delta); r.end = fromMin(toMin(r.end) + delta); });
+      state.rundown.forEach(r => { r.start = fromMin(toMin(r.start) + delta); r.end = fromMin(toMin(r.end) + delta); r._updatedAt = Date.now(); });
       saveState(); renderActiveModule();
     }
     function openAddRundownModal() {
@@ -6417,7 +6638,7 @@
     }
     function saveNewRundown(e) {
       e.preventDefault();
-      state.rundown.push({ id: 'r' + Date.now(), start: document.getElementById('rd-start').value, end: document.getElementById('rd-end').value, title: document.getElementById('rd-title').value.trim(), loc: document.getElementById('rd-loc').value.trim(), pic: document.getElementById('rd-pic').value.trim(), note: document.getElementById('rd-note').value.trim() });
+      state.rundown.push({ id: 'r' + Date.now(), start: document.getElementById('rd-start').value, end: document.getElementById('rd-end').value, title: document.getElementById('rd-title').value.trim(), loc: document.getElementById('rd-loc').value.trim(), pic: document.getElementById('rd-pic').value.trim(), note: document.getElementById('rd-note').value.trim(), _updatedAt: Date.now() });
       saveState(); closeModal(); renderActiveModule();
     }
     function openEditRundownModal(id) {
@@ -6444,6 +6665,7 @@
         state.rundown[idx].loc = document.getElementById('ed-rloc').value.trim();
         state.rundown[idx].pic = document.getElementById('ed-rpic').value.trim();
         state.rundown[idx].note = document.getElementById('ed-rnote').value.trim();
+        state.rundown[idx]._updatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6459,7 +6681,7 @@
 
     function addCommittee(e) {
       e.preventDefault();
-      state.committee.push({ id: 'c' + Date.now(), name: document.getElementById('com-name').value.trim(), role: document.getElementById('com-role').value.trim(), phone: document.getElementById('com-phone').value.trim() });
+      state.committee.push({ id: 'c' + Date.now(), name: document.getElementById('com-name').value.trim(), role: document.getElementById('com-role').value.trim(), phone: document.getElementById('com-phone').value.trim(), _updatedAt: Date.now() });
       saveState(); renderActiveModule();
     }
     function openEditCommitteeModal(id) {
@@ -6478,7 +6700,7 @@
     function saveEditCommittee(e, id) {
       e.preventDefault();
       const idx = state.committee.findIndex(x => x.id === id);
-      if (idx > -1) { state.committee[idx].name = document.getElementById('ed-cname').value.trim(); state.committee[idx].role = document.getElementById('ed-crole').value.trim(); state.committee[idx].phone = document.getElementById('ed-cphone').value.trim(); }
+      if (idx > -1) { state.committee[idx].name = document.getElementById('ed-cname').value.trim(); state.committee[idx].role = document.getElementById('ed-crole').value.trim(); state.committee[idx].phone = document.getElementById('ed-cphone').value.trim(); state.committee[idx]._updatedAt = Date.now(); }
       saveState(); closeModal(); renderActiveModule();
     }
     function deleteCommittee(id) { state.committee = state.committee.filter(x => x.id !== id); saveState(); renderActiveModule(); }
@@ -6599,6 +6821,19 @@
     window.addEventListener('DOMContentLoaded', () => {
       initApp();
       setInterval(updateCountdownDOM, 1000);
+    });
+
+    // v66: Auto-pull latest merged state whenever user returns to app, focuses window, or reconnects
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        triggerAutoSyncPull();
+      }
+    });
+    window.addEventListener('focus', () => {
+      triggerAutoSyncPull();
+    });
+    window.addEventListener('online', () => {
+      triggerAutoSyncPull();
     });
   </script>
 </body>
