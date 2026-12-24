@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v65 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner v66 by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -339,7 +339,7 @@
                 <div class="text-[11px] font-medium mt-0.5" style="color: var(--text-sec);">@yourhomey_</div>
               </div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v65</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v66</span>
           </div>
 
           <!-- Couple Profile Card -->
@@ -403,7 +403,7 @@
 
         <!-- Subtle Brand Footer -->
         <footer class="pt-4 pb-2 text-center text-[11px]" style="color: var(--text-muted);">
-          Homey — All-in-One Wedding Planner v65 • by <span class="font-semibold">@yourhomey_</span>
+          Homey — All-in-One Wedding Planner v66 • by <span class="font-semibold">@yourhomey_</span>
         </footer>
       </div>
     </main>
@@ -464,9 +464,10 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v65_data';
-    const SYNC_META_KEY = 'homey_planner_v65_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v66_data';
+    const SYNC_META_KEY = 'homey_planner_v66_sync_meta';
     const LEGACY_KEYS = [
+      'homey_planner_v65_data',
       'homey_planner_v64_data',
       'homey_planner_v63_data',
       'homey_planner_v62_data',
@@ -474,6 +475,7 @@
       'homey_planner_v60_data'
     ];
     const LEGACY_SYNC_KEYS = [
+      'homey_planner_v65_sync_meta',
       'homey_planner_v64_sync_meta',
       'homey_planner_v63_sync_meta',
       'homey_planner_v62_sync_meta',
@@ -523,7 +525,7 @@
     }
 
     /* ===================================================================== */
-    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v65)         */
+    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v66)         */
     /* ===================================================================== */
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -853,13 +855,14 @@
     ];
 
     /* ===================================================================== */
-    /* COUPLE SYNC ENGINE v65 (AUTO-PULL ON OPEN / FOCUS / VISIBILITY / NET) */
+    /* COUPLE SYNC ENGINE v66 (ANTI-STALE-OVERWRITE PROTECTION)              */
     /* ===================================================================== */
     const DEVICE_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
     let syncMeta = loadSyncMeta();
     let _syncPushTimer = null;
     let _syncPollTimer = null;
     let _isApplyingRemote = false;
+    let _hasCompletedInitialPull = false; // v66: Block cloud push until initial pull finishes
     let _bc = null;
     let _fbDb = null;
     let _fbRoomRef = null;
@@ -975,16 +978,46 @@
     }
 
     function scheduleCloudPush() {
-      if (!syncMeta.roomCode || _isApplyingRemote) return;
+      // v66: Never push stale local state before initial remote pull finishes
+      if (!syncMeta.roomCode || _isApplyingRemote || !_hasCompletedInitialPull) return;
       clearTimeout(_syncPushTimer);
       _syncPushTimer = setTimeout(() => {
         pushStateToCoupleRoom(true);
       }, 650);
     }
 
-    async function pushStateToCoupleRoom(silent = true) {
+    async function pushStateToCoupleRoom(silent = true, forceOverwrite = false) {
       const code = syncMeta.roomCode;
       if (!code) return false;
+
+      // v66: Anti-stale-overwrite guard
+      if (!forceOverwrite && !_hasCompletedInitialPull) {
+        return false;
+      }
+
+      // v66: Quick remote _updatedAt check before pushing so partner edits made while closed are never overwritten
+      if (!forceOverwrite && isFirebaseConfigured()) {
+        try {
+          const dbInst = getFirebaseCompatDatabase();
+          let remoteTs = 0;
+          if (dbInst) {
+            const snapTs = await dbInst.ref(`homey_rooms/${code}/_updatedAt`).get();
+            remoteTs = snapTs && snapTs.exists() ? (Number(snapTs.val()) || 0) : 0;
+          } else {
+            const urlTs = getFirebaseRoomUrl(code).replace(/\.json$/, '/_updatedAt.json');
+            const resTs = await fetch(urlTs, { method: 'GET' });
+            if (resTs.ok) remoteTs = Number(await resTs.json()) || 0;
+          }
+          const localTs = Number(state._updatedAt) || 0;
+          if (remoteTs > localTs) {
+            await pullStateFromCoupleRoom(code, false);
+            if (!silent) showToast('Ditemukan data terbaru dari pasangan. Data sudah disinkronkan!');
+            return false;
+          }
+        } catch (err) {
+          // Proceed only if unable to reach remote metadata
+        }
+      }
 
       const nowTs = Date.now();
       state._updatedAt = nowTs;
@@ -1040,7 +1073,10 @@
 
     async function pullStateFromCoupleRoom(code, isInitialJoin = false) {
       const cleanCode = normalizeRoomCode(code);
-      if (!cleanCode) return false;
+      if (!cleanCode) {
+        _hasCompletedInitialPull = true;
+        return false;
+      }
 
       if (!isFirebaseConfigured()) {
         const mirrorRaw = localStorage.getItem(`homey_room_mirror_${cleanCode}`);
@@ -1052,9 +1088,11 @@
             if (isInitialJoin || remoteTs > localTs) {
               applyRemoteState(remoteData);
             }
+            _hasCompletedInitialPull = true;
             return true;
           } catch (e) {}
         }
+        _hasCompletedInitialPull = true;
         return !isInitialJoin;
       }
 
@@ -1074,25 +1112,28 @@
           remoteData = await res.json();
         }
         if (!remoteData || typeof remoteData !== 'object') {
+          _hasCompletedInitialPull = true;
           syncMeta.syncStatus = 'connected';
           updateSyncStatusIndicators();
           return false;
         }
         const localTs = Number(state._updatedAt) || 0;
         const remoteTs = Number(remoteData._updatedAt) || 0;
-        // v65: Always apply if remote edit is newer than local edit (even when this app was closed)
+        // v66: Always apply if remote edit is newer than local edit (even when this app was closed)
         if (isInitialJoin || (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID)) {
           applyRemoteState(remoteData);
           if (!isInitialJoin) {
             showToast('Data terbaru dari pasangan otomatis disinkronkan!');
           }
         }
+        _hasCompletedInitialPull = true;
         syncMeta.lastSyncAt = Date.now();
         syncMeta.syncStatus = 'connected';
         saveSyncMeta();
         updateSyncStatusIndicators();
         return true;
       } catch (err) {
+        _hasCompletedInitialPull = true;
         if (!isInitialJoin) {
           syncMeta.syncStatus = 'error';
           updateSyncStatusIndicators();
@@ -1211,6 +1252,7 @@
               applyRemoteState(remoteData);
               showToast('Data baru dari pasangan tersinkron!');
             }
+            _hasCompletedInitialPull = true;
             syncMeta.lastSyncAt = Date.now();
             syncMeta.syncStatus = 'connected';
             saveSyncMeta();
@@ -1230,13 +1272,14 @@
       }
     }
 
-    // v65: Auto-sync whenever partner returns to app, focuses window, or regains internet
+    // v66: Auto-sync whenever partner returns to app, focuses window, or regains internet
     let _lastAutoPullAt = 0;
     function triggerAutoSyncPull() {
       if (!syncMeta.roomCode) return;
       const now = Date.now();
       if (now - _lastAutoPullAt < 1800) return;
       _lastAutoPullAt = now;
+      _hasCompletedInitialPull = false; // v66: Lock push until pull finishes
       pullStateFromCoupleRoom(syncMeta.roomCode, false);
       startCoupleRoomListener();
     }
@@ -1247,7 +1290,8 @@
       syncMeta.syncStatus = 'syncing';
       saveSyncMeta();
       updateSyncStatusIndicators();
-      const ok = await pushStateToCoupleRoom(false);
+      _hasCompletedInitialPull = true;
+      const ok = await pushStateToCoupleRoom(false, true);
       if (ok) {
         startCoupleRoomListener();
         openCoupleSyncModal();
@@ -1268,6 +1312,7 @@
       if (found) {
         syncMeta.roomCode = cleanCode;
         syncMeta.syncStatus = 'connected';
+        _hasCompletedInitialPull = true;
         saveSyncMeta();
         updateSyncStatusIndicators();
         startCoupleRoomListener();
@@ -1284,6 +1329,7 @@
     function disconnectCoupleSyncRoom() {
       syncMeta.roomCode = '';
       syncMeta.syncStatus = 'local';
+      _hasCompletedInitialPull = true;
       saveSyncMeta();
       clearInterval(_syncPollTimer);
       detachFirebaseRoomListener();
@@ -1908,12 +1954,23 @@
       }
     }
 
-    function saveState(silent = false) {
+    // v66: Separate local-only UI saves from real user-edit cloud pushes
+    function saveStateLocalOnly() {
       try {
-        state._updatedAt = Date.now();
-        state._updatedBy = DEVICE_CLIENT_ID;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        scheduleCloudPush();
+      } catch (e) {}
+    }
+
+    function saveState(silent = false, shouldPushCloud = true) {
+      try {
+        if (shouldPushCloud) {
+          state._updatedAt = Date.now();
+          state._updatedBy = DEVICE_CLIENT_ID;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (shouldPushCloud) {
+          scheduleCloudPush();
+        }
         if (!silent) showToast(state.lang === 'id' ? 'Perubahan tersimpan' : 'Saved');
       } catch (e) {
         showToast('Memori penuh (kurangi ukuran foto)');
@@ -2156,7 +2213,7 @@
       });
     }
 
-    function setTheme(theme) {
+    function setTheme(theme, pushToCloud = true) {
       state.theme = theme;
       document.documentElement.setAttribute('data-theme', theme);
       const themeColors = {
@@ -2168,11 +2225,12 @@
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) metaTheme.setAttribute('content', themeColors[theme] || '#4f6f36');
       updateThemeDotUI();
-      saveState(true);
+      if (pushToCloud) saveState(true);
+      else saveStateLocalOnly();
       renderActiveModule();
     }
 
-    function setLang(lang) {
+    function setLang(lang, pushToCloud = true) {
       state.lang = lang;
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
@@ -2180,7 +2238,8 @@
       });
       renderSidebarAndHeader();
       renderActiveModule();
-      saveState(true);
+      if (pushToCloud) saveState(true);
+      else saveStateLocalOnly();
     }
 
     function setCurrency(newCode) {
@@ -2367,7 +2426,7 @@
 
     function switchModule(modId) {
       state.activeModule = modId;
-      saveState(true);
+      saveStateLocalOnly(); // v66: Tab switch should never bump _updatedAt or overwrite partner data
       renderSidebarAndHeader();
       renderActiveModule();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -6613,15 +6672,19 @@
     }
 
     function initApp() {
-      setTheme(state.theme || 'olive');
-      setLang(state.lang || 'id');
+      // v66: Do NOT bump _updatedAt or push to Firebase during startup UI initialization
+      setTheme(state.theme || 'olive', false);
+      setLang(state.lang || 'id', false);
       updateCountdownDOM();
       updateSyncStatusIndicators();
       if (isFirebaseConfigured()) {
         getFirebaseCompatDatabase();
       }
       if (syncMeta.roomCode) {
+        _hasCompletedInitialPull = false;
         pullStateFromCoupleRoom(syncMeta.roomCode, false);
+      } else {
+        _hasCompletedInitialPull = true;
       }
       startCoupleRoomListener();
     }
@@ -6631,7 +6694,7 @@
       setInterval(updateCountdownDOM, 1000);
     });
 
-    // v65: Auto-pull latest remote state whenever user returns to app, focuses window, or reconnects
+    // v66: Auto-pull latest remote state whenever user returns to app, focuses window, or reconnects
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         triggerAutoSyncPull();
