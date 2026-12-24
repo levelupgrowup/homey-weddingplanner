@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v66 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner v67 by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -231,6 +231,17 @@
       color: var(--text-main);
       border: 1px solid var(--border);
     }
+    input[type="date"], input[type="time"], select, input {
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    input[type="date"], input[type="time"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+    }
     input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--accent);
@@ -339,7 +350,7 @@
                 <div class="text-[11px] font-medium mt-0.5" style="color: var(--text-sec);">@yourhomey_</div>
               </div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v66</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v67</span>
           </div>
 
           <!-- Couple Profile Card -->
@@ -403,7 +414,7 @@
 
         <!-- Subtle Brand Footer -->
         <footer class="pt-4 pb-2 text-center text-[11px]" style="color: var(--text-muted);">
-          Homey — All-in-One Wedding Planner v66 • by <span class="font-semibold">@yourhomey_</span>
+          Homey — All-in-One Wedding Planner v67 • by <span class="font-semibold">@yourhomey_</span>
         </footer>
       </div>
     </main>
@@ -464,9 +475,10 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v66_data';
-    const SYNC_META_KEY = 'homey_planner_v66_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v67_data';
+    const SYNC_META_KEY = 'homey_planner_v67_sync_meta';
     const LEGACY_KEYS = [
+      'homey_planner_v66_data',
       'homey_planner_v65_data',
       'homey_planner_v64_data',
       'homey_planner_v63_data',
@@ -475,6 +487,7 @@
       'homey_planner_v60_data'
     ];
     const LEGACY_SYNC_KEYS = [
+      'homey_planner_v66_sync_meta',
       'homey_planner_v65_sync_meta',
       'homey_planner_v64_sync_meta',
       'homey_planner_v63_sync_meta',
@@ -525,7 +538,7 @@
     }
 
     /* ===================================================================== */
-    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v66)         */
+    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v67)         */
     /* ===================================================================== */
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -855,14 +868,14 @@
     ];
 
     /* ===================================================================== */
-    /* COUPLE SYNC ENGINE v66 (ANTI-STALE-OVERWRITE PROTECTION)              */
+    /* COUPLE SYNC ENGINE v67 (ANTI-STALE-OVERWRITE PROTECTION)              */
     /* ===================================================================== */
     const DEVICE_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
     let syncMeta = loadSyncMeta();
     let _syncPushTimer = null;
     let _syncPollTimer = null;
     let _isApplyingRemote = false;
-    let _hasCompletedInitialPull = false; // v66: Block cloud push until initial pull finishes
+    let _hasCompletedInitialPull = false;
     let _bc = null;
     let _fbDb = null;
     let _fbRoomRef = null;
@@ -978,7 +991,6 @@
     }
 
     function scheduleCloudPush() {
-      // v66: Never push stale local state before initial remote pull finishes
       if (!syncMeta.roomCode || _isApplyingRemote || !_hasCompletedInitialPull) return;
       clearTimeout(_syncPushTimer);
       _syncPushTimer = setTimeout(() => {
@@ -990,12 +1002,10 @@
       const code = syncMeta.roomCode;
       if (!code) return false;
 
-      // v66: Anti-stale-overwrite guard
       if (!forceOverwrite && !_hasCompletedInitialPull) {
         return false;
       }
 
-      // v66: Quick remote _updatedAt check before pushing so partner edits made while closed are never overwritten
       if (!forceOverwrite && isFirebaseConfigured()) {
         try {
           const dbInst = getFirebaseCompatDatabase();
@@ -1014,9 +1024,7 @@
             if (!silent) showToast('Ditemukan data terbaru dari pasangan. Data sudah disinkronkan!');
             return false;
           }
-        } catch (err) {
-          // Proceed only if unable to reach remote metadata
-        }
+        } catch (err) {}
       }
 
       const nowTs = Date.now();
@@ -1119,7 +1127,6 @@
         }
         const localTs = Number(state._updatedAt) || 0;
         const remoteTs = Number(remoteData._updatedAt) || 0;
-        // v66: Always apply if remote edit is newer than local edit (even when this app was closed)
         if (isInitialJoin || (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID)) {
           applyRemoteState(remoteData);
           if (!isInitialJoin) {
@@ -1272,14 +1279,13 @@
       }
     }
 
-    // v66: Auto-sync whenever partner returns to app, focuses window, or regains internet
     let _lastAutoPullAt = 0;
     function triggerAutoSyncPull() {
       if (!syncMeta.roomCode) return;
       const now = Date.now();
       if (now - _lastAutoPullAt < 1800) return;
       _lastAutoPullAt = now;
-      _hasCompletedInitialPull = false; // v66: Lock push until pull finishes
+      _hasCompletedInitialPull = false;
       pullStateFromCoupleRoom(syncMeta.roomCode, false);
       startCoupleRoomListener();
     }
@@ -1954,7 +1960,6 @@
       }
     }
 
-    // v66: Separate local-only UI saves from real user-edit cloud pushes
     function saveStateLocalOnly() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -2247,7 +2252,6 @@
       const oldCode = state.currency || 'IDR';
       if (oldCode === newCode) return;
 
-      // 1. Convert Budget & Category Budgets
       state.targetBudget = convertAmountValue(state.targetBudget, oldCode, newCode);
       if (state.categoryBudgets && typeof state.categoryBudgets === 'object') {
         const nextCatBdg = {};
@@ -2257,7 +2261,6 @@
         state.categoryBudgets = nextCatBdg;
       }
 
-      // 2. Convert Expenses
       if (Array.isArray(state.expenses)) {
         state.expenses = state.expenses.map(e => ({
           ...e,
@@ -2267,7 +2270,6 @@
         }));
       }
 
-      // 3. Convert Vendors
       if (Array.isArray(state.vendors)) {
         state.vendors = state.vendors.map(v => ({
           ...v,
@@ -2276,7 +2278,6 @@
         }));
       }
 
-      // 4. Convert Savings Goal, Pockets & Logs
       state.savingsGoal = convertAmountValue(state.savingsGoal, oldCode, newCode);
       if (Array.isArray(state.savingsPockets)) {
         state.savingsPockets = state.savingsPockets.map(pk => ({
@@ -2291,7 +2292,6 @@
         }));
       }
 
-      // 5. Convert Seserahan Plafon, Category Budgets & Items
       if (state.seserahanPlafon) {
         state.seserahanPlafon = {
           wanita: convertAmountValue(state.seserahanPlafon.wanita, oldCode, newCode),
@@ -2320,7 +2320,6 @@
         }));
       }
 
-      // 6. Convert Mahar Items
       if (Array.isArray(state.maharItems)) {
         state.maharItems = state.maharItems.map(m => ({
           ...m,
@@ -2329,7 +2328,6 @@
         }));
       }
 
-      // 7. Convert KUA Docs Fees
       if (Array.isArray(state.kuaDocs)) {
         state.kuaDocs = state.kuaDocs.map(d => ({
           ...d,
@@ -2426,7 +2424,7 @@
 
     function switchModule(modId) {
       state.activeModule = modId;
-      saveStateLocalOnly(); // v66: Tab switch should never bump _updatedAt or overwrite partner data
+      saveStateLocalOnly();
       renderSidebarAndHeader();
       renderActiveModule();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3230,11 +3228,11 @@
 
             ${ui.budgetDrawerOpen ? `
               <form onsubmit="addExpense(event)" class="p-4 sm:p-5 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                <div><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Kategori</label><select id="exp-cat" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
-                <div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Nama Pos / Item Pengeluaran</label><input id="exp-item" required placeholder="Contoh: Pelunasan Catering Tahap 2" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-                <div><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Harga Deal (${cur.symbol})</label><input id="exp-actual" type="number" min="0" step="any" required placeholder="15000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-                <div><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Sudah Dibayar (${cur.symbol})</label><input id="exp-paid" type="number" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-                <div class="flex items-end"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan Pos</button></div>
+                <div class="min-w-0"><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Kategori</label><select id="exp-cat" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
+                <div class="lg:col-span-2 min-w-0"><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Nama Pos / Item Pengeluaran</label><input id="exp-item" required placeholder="Contoh: Pelunasan Catering Tahap 2" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+                <div class="min-w-0"><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Harga Deal (${cur.symbol})</label><input id="exp-actual" type="number" min="0" step="any" required placeholder="15000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+                <div class="min-w-0"><label class="block text-[10px] font-bold uppercase tracking-wider mb-1" style="color: var(--text-sec);">Sudah Dibayar (${cur.symbol})</label><input id="exp-paid" type="number" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+                <div class="flex items-end min-w-0"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan Pos</button></div>
               </form>
             ` : ''}
           </div>
@@ -3432,14 +3430,14 @@
           </button>
           ${ui.vendorDrawerOpen ? `
             <form onsubmit="addVendor(event)" class="p-4 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kategori</label><select id="ven-cat" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Vendor</label><input id="ven-name" required placeholder="Contoh: Plataran Menteng / Puspita Sawargi" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status Pilihan</label><select id="ven-status" class="w-full px-3 py-2 rounded-xl text-xs font-bold"><option value="Survey">Survey / Opsi Kandidat</option><option value="Deal">Deal / Dipilih</option><option value="Batal">Batal</option></select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Rating Vendor</label><select id="ven-rating" class="w-full px-3 py-2 rounded-xl text-xs font-bold"><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama PIC &amp; WhatsApp</label><div class="flex gap-1.5"><input id="ven-pic" placeholder="PIC" class="w-1/2 px-2.5 py-2 rounded-xl text-xs" /><input id="ven-phone" placeholder="62812..." class="w-1/2 px-2.5 py-2 rounded-xl text-xs num-clean" /></div></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Penawaran / Nilai Kontrak</label><input id="ven-contract" type="number" min="0" step="any" required placeholder="20000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">DP Terbayar (Jika Deal)</label><input id="ven-paid" type="number" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Catatan Survei / Bonus</label><div class="flex gap-2"><input id="ven-notes" placeholder="Kapasitas, bonus test food..." class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kategori</label><select id="ven-cat" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Vendor</label><input id="ven-name" required placeholder="Contoh: Plataran Menteng / Puspita Sawargi" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status Pilihan</label><select id="ven-status" class="w-full px-3 py-2 rounded-xl text-xs font-bold"><option value="Survey">Survey / Opsi Kandidat</option><option value="Deal">Deal / Dipilih</option><option value="Batal">Batal</option></select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Rating Vendor</label><select id="ven-rating" class="w-full px-3 py-2 rounded-xl text-xs font-bold"><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama PIC &amp; WhatsApp</label><div class="flex gap-1.5"><input id="ven-pic" placeholder="PIC" class="w-1/2 px-2.5 py-2 rounded-xl text-xs" /><input id="ven-phone" placeholder="62812..." class="w-1/2 px-2.5 py-2 rounded-xl text-xs num-clean" /></div></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Penawaran / Nilai Kontrak</label><input id="ven-contract" type="number" min="0" step="any" required placeholder="20000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">DP Terbayar (Jika Deal)</label><input id="ven-paid" type="number" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Catatan Survei / Bonus</label><div class="flex gap-2"><input id="ven-notes" placeholder="Kapasitas, bonus test food..." class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
             </form>
           ` : ''}
         </div>
@@ -3484,7 +3482,7 @@
                       <span class="text-xs font-extrabold" style="color: var(--accent);">${esc(v.category)}</span>
                       ${inBudget ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold btn-mint inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3 h-3"></i> Tercatat di Budget</span>` : ''}
                     </div>
-                    <select onchange="updateVendorStatus('${v.id}', this.value)" aria-label="Status Vendor" class="px-3 py-1 rounded-full text-[11px] font-extrabold border-0 cursor-pointer ${stBadgeClass}">
+                    <select onchange="updateVendorStatus('${v.id}', this.value)" aria-label="Status Vendor" class="px-3 py-1 rounded-full text-[11px] font-extrabold border-0 cursor-pointer !w-auto ${stBadgeClass}">
                       <option value="Survey" ${v.status==='Survey'?'selected':''}>Survey</option>
                       <option value="Deal" ${v.status==='Deal'?'selected':''}>Deal / Dipilih</option>
                       <option value="Batal" ${v.status==='Batal'?'selected':''}>Batal</option>
@@ -3777,7 +3775,7 @@
               <input value="${esc(ui.sesSearch)}" oninput="ui.sesSearch=this.value; renderActiveModule();" placeholder="Cari barang / toko..." class="w-full pl-9 pr-3 py-2 rounded-full text-xs" />
             </div>
 
-            <select onchange="ui.sesMethodFilter=this.value; renderActiveModule();" class="px-3 py-2 rounded-full text-xs font-semibold">
+            <select onchange="ui.sesMethodFilter=this.value; renderActiveModule();" class="px-3 py-2 rounded-full text-xs font-semibold !w-auto">
               <option value="ALL" ${ui.sesMethodFilter==='ALL'?'selected':''}>Semua Beli</option>
               ${PURCHASE_METHODS.map(pm => `<option value="${pm}" ${ui.sesMethodFilter===pm?'selected':''}>${pm}</option>`).join('')}
             </select>
@@ -3802,35 +3800,35 @@
 
           ${ui.sesDrawerOpen ? `
             <form onsubmit="addSeserahanItem(event)" class="card-surface rounded-2xl p-4 sm:p-5 subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pihak Penerima</label>
                 <select id="ss-side" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">
                   <option value="wanita" ${party==='wanita'?'selected':''}>Seserahan Wanita (${esc(state.profile.brideNick)})</option>
                   <option value="pria" ${party==='pria'?'selected':''}>Seserahan Pria (${esc(state.profile.groomNick)})</option>
                 </select>
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kategori</label>
                 <select id="ss-cat" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">
                   ${SESERAHAN_CATEGORIES.map(c => `<option value="${c.id}" ${ui.sesPreselectedCat===c.id?'selected':''}>${c.id}</option>`).join('')}
                 </select>
               </div>
-              <div class="lg:col-span-2">
+              <div class="lg:col-span-2 min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Barang Seserahan</label>
                 <input id="ss-item" required placeholder="Contoh: Moisturizer / Sunscreen / Mukena Sutra" class="w-full px-3 py-2 rounded-xl text-xs" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Sistem Pembelian</label>
                 <select id="ss-method" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">
                   ${PURCHASE_METHODS.map(pm => `<option value="${pm}">${pm}</option>`).join('')}
                 </select>
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Tanggal Beli</label>
                 <input id="ss-date" type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl text-xs num-clean" />
               </div>
 
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status</label>
                 <select id="ss-status" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">
                   <option value="Butuh Pembelian">Butuh Pembelian</option>
@@ -3838,22 +3836,22 @@
                   <option value="Done">Done</option>
                 </select>
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Vendor / Toko</label>
                 <input id="ss-vendor" placeholder="Contoh: Shopee / Al Mecca" class="w-full px-3 py-2 rounded-xl text-xs" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Detail / Link Produk</label>
                 <input id="ss-link" type="url" placeholder="https://shopee.co.id/..." class="w-full px-3 py-2 rounded-xl text-xs" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Qty &amp; Set</label>
                 <div class="flex gap-1.5">
                   <input id="ss-qty" type="number" min="1" value="1" class="w-1/3 px-2.5 py-2 rounded-xl text-xs num-clean" />
                   <input id="ss-unit" value="1 Set" placeholder="1 Set" class="w-2/3 px-2.5 py-2 rounded-xl text-xs" />
                 </div>
               </div>
-              <div class="lg:col-span-2">
+              <div class="lg:col-span-2 min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Harga (${cur.symbol})</label>
                 <div class="flex gap-1.5">
                   <input id="ss-price" type="number" min="0" step="any" required placeholder="150000" class="w-full px-3 py-2 rounded-xl text-xs num-clean font-bold" />
@@ -3951,17 +3949,17 @@
                                 <div class="text-[10px] mt-0.5" style="color: var(--text-muted);">${esc(metaParts.join(' • '))}</div>
                               </td>
                               <td class="py-3 px-3 whitespace-nowrap">
-                                <select onchange="updateSeserahanField('${it.id}', 'purchaseMethod', this.value)" aria-label="Sistem Pembelian" class="px-3 py-1 rounded-full text-[11px] font-bold pill-3d cursor-pointer">
+                                <select onchange="updateSeserahanField('${it.id}', 'purchaseMethod', this.value)" aria-label="Sistem Pembelian" class="px-3 py-1 rounded-full text-[11px] font-bold pill-3d cursor-pointer !w-auto">
                                   ${PURCHASE_METHODS.map(pm => `<option value="${pm}" ${methodVal===pm?'selected':''}>${pm}</option>`).join('')}
                                 </select>
                               </td>
                               <td class="py-3 px-3 whitespace-nowrap">
-                                <select onchange="updateSeserahanField('${it.id}', 'status', this.value)" aria-label="Status Barang" class="px-2.5 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer ${stClass}">
+                                <select onchange="updateSeserahanField('${it.id}', 'status', this.value)" aria-label="Status Barang" class="px-2.5 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer !w-auto ${stClass}">
                                   ${SESERAHAN_STATUSES.map(st => `<option value="${st}" ${it.status===st?'selected':''}>${st}</option>`).join('')}
                                 </select>
                               </td>
                               <td class="py-3 px-3 whitespace-nowrap">
-                                <input type="date" value="${esc(it.purchaseDate || '')}" onchange="updateSeserahanField('${it.id}', 'purchaseDate', this.value)" aria-label="Tanggal Beli" class="px-2.5 py-1 rounded-xl text-[11px] font-semibold num-clean cursor-pointer" style="color: var(--accent);" />
+                                <input type="date" value="${esc(it.purchaseDate || '')}" onchange="updateSeserahanField('${it.id}', 'purchaseDate', this.value)" aria-label="Tanggal Beli" class="px-2.5 py-1 rounded-xl text-[11px] font-semibold num-clean cursor-pointer !w-auto" style="color: var(--accent);" />
                               </td>
                               <td class="py-3 px-3 text-right num-clean font-extrabold whitespace-nowrap">${formatRp(it.price)}</td>
                               <td class="py-3 px-3 text-center whitespace-nowrap">
@@ -4093,14 +4091,14 @@
 
           ${ui.maharDrawerOpen ? `
             <form onsubmit="addMaharItem(event)" class="card-surface rounded-2xl p-4 sm:p-5 subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jenis Mahar</label><select id="mh-type" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${MAHAR_TYPES.map(tp => `<option value="${tp}">${tp}</option>`).join('')}</select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama / Spesifikasi Mahar</label><input id="mh-name" required placeholder="Contoh: Logam Mulia Antam 5 Gram" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Detail Berat / Nominal</label><input id="mh-spec" placeholder="Contoh: Kadar 999.9 + Sertifikat" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Vendor / Tempat Beli</label><input id="mh-vendor" placeholder="Contoh: Butik Antam / Pegadaian" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Budget Mahar</label><input id="mh-budget" type="number" min="0" step="any" required placeholder="7500000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nilai Realisasi</label><input id="mh-actual" type="number" min="0" step="any" required placeholder="7250000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status</label><select id="mh-status" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${MAHAR_STATUSES.map(st => `<option value="${st}">${st}</option>`).join('')}</select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Catatan Penyimpanan</label><div class="flex gap-1.5"><input id="mh-note" placeholder="Sertifikat aman di map" class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jenis Mahar</label><select id="mh-type" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${MAHAR_TYPES.map(tp => `<option value="${tp}">${tp}</option>`).join('')}</select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama / Spesifikasi Mahar</label><input id="mh-name" required placeholder="Contoh: Logam Mulia Antam 5 Gram" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Detail Berat / Nominal</label><input id="mh-spec" placeholder="Contoh: Kadar 999.9 + Sertifikat" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Vendor / Tempat Beli</label><input id="mh-vendor" placeholder="Contoh: Butik Antam / Pegadaian" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Budget Mahar</label><input id="mh-budget" type="number" min="0" step="any" required placeholder="7500000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nilai Realisasi</label><input id="mh-actual" type="number" min="0" step="any" required placeholder="7250000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status</label><select id="mh-status" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${MAHAR_STATUSES.map(st => `<option value="${st}">${st}</option>`).join('')}</select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Catatan Penyimpanan</label><div class="flex gap-1.5"><input id="mh-note" placeholder="Sertifikat aman di map" class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
             </form>
           ` : ''}
 
@@ -4131,7 +4129,7 @@
                         <td class="py-3.5 px-3" style="color: var(--text-sec);"><div>${esc(m.vendor || '-')}</div>${m.link ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="text-[10px] font-bold underline" style="color: var(--accent);">Lihat Referensi ↗</a>` : ''}</td>
                         <td class="py-3.5 px-3 text-right num-clean font-semibold">${formatRp(m.budget)}</td>
                         <td class="py-3.5 px-3 text-right num-clean font-extrabold">${formatRp(m.actual)}</td>
-                        <td class="py-3.5 px-3 text-center whitespace-nowrap"><select onchange="updateMaharStatus('${m.id}', this.value)" class="px-3 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer ${stClass}">${MAHAR_STATUSES.map(st => `<option value="${st}" ${m.status===st?'selected':''}>${st}</option>`).join('')}</select></td>
+                        <td class="py-3.5 px-3 text-center whitespace-nowrap"><select onchange="updateMaharStatus('${m.id}', this.value)" class="px-3 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer !w-auto ${stClass}">${MAHAR_STATUSES.map(st => `<option value="${st}" ${m.status===st?'selected':''}>${st}</option>`).join('')}</select></td>
                         <td class="py-3.5 px-4 text-right whitespace-nowrap">
                           <button onclick="openEditMaharItemModal('${m.id}')" class="p-1.5 rounded-lg pill-3d mr-1" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                           <button onclick="deleteMaharItem('${m.id}')" class="p-1.5 rounded-lg pill-3d text-rose-600" title="Hapus"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
@@ -4353,13 +4351,13 @@
           </button>
           ${ui.guestDrawerOpen ? `
             <form onsubmit="addGuest(event)" class="p-4 sm:p-5 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Tamu &amp; Kontak</label><input id="gst-name" required placeholder="Contoh: Keluarga Besar Bpk. Hartono" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Grup Tamu</label><select id="gst-group" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${GUEST_GROUPS.map(grp => `<option value="${grp}">${grp}</option>`).join('')}</select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">No. WhatsApp (08... / 628...)</label><input id="gst-phone" placeholder="0812-1111-0001" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pax Dewasa</label><input id="gst-adults" type="number" min="1" value="2" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pax Anak (Kids)</label><input id="gst-kids" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jenis &amp; Status Kirim</label><div class="flex gap-1.5"><select id="gst-type" class="w-1/2 px-2 py-2 rounded-xl text-xs font-semibold"><option>Online</option><option>Fisik</option><option>Lisan</option></select><select id="gst-send" class="w-1/2 px-2 py-2 rounded-xl text-xs font-semibold"><option value="Belum Terkirim">Belum Terkirim</option><option value="Sudah Terkirim">Sudah Terkirim</option></select></div></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status RSVP</label><div class="flex gap-1.5"><select id="gst-rsvp" class="w-full px-2.5 py-2 rounded-xl text-xs font-semibold">${RSVP_OPTIONS.map(r => `<option value="${r}" ${r==='Belum Konfirmasi'?'selected':''}>${r}</option>`).join('')}</select><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
+              <div class="lg:col-span-2 min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Tamu &amp; Kontak</label><input id="gst-name" required placeholder="Contoh: Keluarga Besar Bpk. Hartono" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Grup Tamu</label><select id="gst-group" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${GUEST_GROUPS.map(grp => `<option value="${grp}">${grp}</option>`).join('')}</select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">No. WhatsApp (08... / 628...)</label><input id="gst-phone" placeholder="0812-1111-0001" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pax Dewasa</label><input id="gst-adults" type="number" min="1" value="2" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pax Anak (Kids)</label><input id="gst-kids" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jenis &amp; Status Kirim</label><div class="flex gap-1.5"><select id="gst-type" class="w-1/2 px-2 py-2 rounded-xl text-xs font-semibold"><option>Online</option><option>Fisik</option><option>Lisan</option></select><select id="gst-send" class="w-1/2 px-2 py-2 rounded-xl text-xs font-semibold"><option value="Belum Terkirim">Belum Terkirim</option><option value="Sudah Terkirim">Sudah Terkirim</option></select></div></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status RSVP</label><div class="flex gap-1.5"><select id="gst-rsvp" class="w-full px-2.5 py-2 rounded-xl text-xs font-semibold">${RSVP_OPTIONS.map(r => `<option value="${r}" ${r==='Belum Konfirmasi'?'selected':''}>${r}</option>`).join('')}</select><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
             </form>
           ` : ''}
         </div>
@@ -4371,12 +4369,12 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
-              <select onchange="ui.guestSendFilter=this.value; renderActiveModule();" class="px-3 py-2 rounded-xl text-xs font-semibold">
+              <select onchange="ui.guestSendFilter=this.value; renderActiveModule();" class="px-3 py-2 rounded-xl text-xs font-semibold !w-auto">
                 <option value="ALL" ${ui.guestSendFilter==='ALL'?'selected':''}>Kirim: Semua (${totalKK})</option>
                 <option value="SENT" ${ui.guestSendFilter==='SENT'?'selected':''}>Sudah Terkirim (${sentCount})</option>
                 <option value="UNSENT" ${ui.guestSendFilter==='UNSENT'?'selected':''}>Belum Terkirim (${unsentCount})</option>
               </select>
-              <select onchange="ui.guestRsvpFilter=this.value; renderActiveModule();" class="px-3 py-2 rounded-xl text-xs font-semibold">
+              <select onchange="ui.guestRsvpFilter=this.value; renderActiveModule();" class="px-3 py-2 rounded-xl text-xs font-semibold !w-auto">
                 <option value="ALL" ${ui.guestRsvpFilter==='ALL'?'selected':''}>RSVP: Semua</option>
                 ${RSVP_OPTIONS.map(r => `<option value="${r}" ${ui.guestRsvpFilter===r?'selected':''}>RSVP: ${r}</option>`).join('')}
               </select>
@@ -4421,7 +4419,7 @@
                         <div class="text-[10px] num-clean" style="color: var(--text-muted);">${g.adults}D${g.kids > 0 ? ' + ' + g.kids + 'A' : ''}</div>
                       </td>
                       <td class="py-3.5 px-4 text-center">
-                        <select onchange="updateGuestField('${g.id}', 'inviteType', this.value)" class="px-2.5 py-1 rounded-xl text-[11px] font-semibold">
+                        <select onchange="updateGuestField('${g.id}', 'inviteType', this.value)" class="px-2.5 py-1 rounded-xl text-[11px] font-semibold !w-auto">
                           <option ${g.inviteType==='Online'?'selected':''}>Online</option>
                           <option ${g.inviteType==='Fisik'?'selected':''}>Fisik</option>
                           <option ${g.inviteType==='Lisan'?'selected':''}>Lisan</option>
@@ -4435,7 +4433,7 @@
                       </td>
                       <td class="py-3.5 px-4 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
-                          <select onchange="updateGuestField('${g.id}', 'rsvp', this.value)" class="px-3 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer ${rsvpClass}">
+                          <select onchange="updateGuestField('${g.id}', 'rsvp', this.value)" class="px-3 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer !w-auto ${rsvpClass}">
                             ${RSVP_OPTIONS.map(r => `<option value="${r}" ${g.rsvp===r?'selected':''}>${r}</option>`).join('')}
                           </select>
                           <button onclick="openEditGuestModal('${g.id}')" class="p-1.5 rounded-lg pill-3d" title="Edit"><i data-lucide="pencil" class="w-3 h-3"></i></button>
@@ -4556,18 +4554,18 @@
 
           ${ui.mbAddCardOpen ? `
             <form onsubmit="addMoodboardCard(event)" class="p-4 sm:p-5 rounded-2xl subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kategori Konsep</label>
                 <input id="mb-new-cat" list="mb-cat-list" value="${ui.mbCatFilter !== 'ALL' ? esc(ui.mbCatFilter) : 'Venue & Pelaminan'}" required placeholder="Pilih atau ketik kategori..." class="w-full px-3 py-2 rounded-xl font-semibold" />
                 <datalist id="mb-cat-list">
                   ${mbCategories.map(cat => `<option value="${esc(cat)}">`).join('')}
                 </datalist>
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Judul Kartu Moodboard</label>
                 <input id="mb-new-title" required placeholder="Contoh: Kue Pengantin / Photobooth / Lighting" class="w-full px-3 py-2 rounded-xl font-semibold" />
               </div>
-              <div class="sm:col-span-2">
+              <div class="sm:col-span-2 min-w-0">
                 <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Poin Catatan Konsep (Pisahkan dengan koma atau baris baru)</label>
                 <div class="flex gap-2">
                   <textarea id="mb-new-bullets" rows="2" placeholder="Contoh: Cake 3 tier minimalist putih gading dengan bunga segar" class="w-full px-3 py-2 rounded-xl"></textarea>
@@ -4750,10 +4748,10 @@
             </div>
             ${ui.pocketDrawerOpen ? `
               <form onsubmit="addSavingsPocket(event)" class="p-4 rounded-2xl subtle-surface grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Kantong / Rekening</label><input id="pk-name" required placeholder="Contoh: Deposito Nikah Mandiri" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-                <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Bank / Platform &amp; No. Rek</label><input id="pk-acc" placeholder="Contoh: Mandiri • 1370009912" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-                <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Alokasi Target Kantong</label><input id="pk-target" type="number" min="0" step="any" value="25000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-                <div class="flex items-end"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan Kantong</button></div>
+                <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Kantong / Rekening</label><input id="pk-name" required placeholder="Contoh: Deposito Nikah Mandiri" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+                <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Bank / Platform &amp; No. Rek</label><input id="pk-acc" placeholder="Contoh: Mandiri • 1370009912" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+                <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Alokasi Target Kantong</label><input id="pk-target" type="number" min="0" step="any" value="25000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+                <div class="flex items-end min-w-0"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan Kantong</button></div>
               </form>
             ` : ''}
 
@@ -4801,13 +4799,13 @@
           </button>
           ${ui.savingsDrawerOpen ? `
             <form onsubmit="addSavingsLog(event)" class="p-4 sm:p-5 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jenis Transaksi</label><select id="sv-type" class="w-full px-3 py-2 rounded-xl text-xs font-semibold"><option value="Setoran">Setoran (+)</option><option value="Penarikan">Penarikan DP (-)</option></select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Penyetor / Pihak</label><select id="sv-who" class="w-full px-3 py-2 rounded-xl text-xs font-semibold"><option value="${esc(state.profile.groomNick)} (Calon Pria)">${esc(state.profile.groomNick)} (Calon Pria)</option><option value="${esc(state.profile.brideNick)} (Calon Wanita)">${esc(state.profile.brideNick)} (Calon Wanita)</option><option value="Bersama / Keluarga">Bersama / Keluarga</option></select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kantong / Rekening</label><select id="sv-pocket" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${state.savingsPockets.map(pk => `<option value="${pk.id}">${esc(pk.name)}</option>`).join('')}</select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nominal</label><input id="sv-amount" type="number" min="1" step="any" required placeholder="5000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean font-bold" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Tanggal</label><input id="sv-date" type="date" value="${new Date().toISOString().split('T')[0]}" required class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
-              <div class="sm:col-span-2 lg:col-span-5"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Catatan Transaksi</label><input id="sv-note" placeholder="Contoh: Setoran rutin gaji bulan ini / Tarik untuk DP Catering" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div class="flex items-end"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan Transaksi</button></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jenis Transaksi</label><select id="sv-type" class="w-full px-3 py-2 rounded-xl text-xs font-semibold"><option value="Setoran">Setoran (+)</option><option value="Penarikan">Penarikan DP (-)</option></select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Penyetor / Pihak</label><select id="sv-who" class="w-full px-3 py-2 rounded-xl text-xs font-semibold"><option value="${esc(state.profile.groomNick)} (Calon Pria)">${esc(state.profile.groomNick)} (Calon Pria)</option><option value="${esc(state.profile.brideNick)} (Calon Wanita)">${esc(state.profile.brideNick)} (Calon Wanita)</option><option value="Bersama / Keluarga">Bersama / Keluarga</option></select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kantong / Rekening</label><select id="sv-pocket" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${state.savingsPockets.map(pk => `<option value="${pk.id}">${esc(pk.name)}</option>`).join('')}</select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nominal</label><input id="sv-amount" type="number" min="1" step="any" required placeholder="5000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean font-bold" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Tanggal</label><input id="sv-date" type="date" value="${new Date().toISOString().split('T')[0]}" required class="w-full px-3 py-2 rounded-xl text-xs num-clean" /></div>
+              <div class="sm:col-span-2 lg:col-span-5 min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Catatan Transaksi</label><input id="sv-note" placeholder="Contoh: Setoran rutin gaji bulan ini / Tarik untuk DP Catering" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="flex items-end min-w-0"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan Transaksi</button></div>
             </form>
           ` : ''}
         </div>
@@ -4924,9 +4922,9 @@
           </button>
           ${ui.timelineDrawerOpen ? `
             <form onsubmit="addTask(event)" class="p-4 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Fase Waktu</label><select id="task-phase" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${TIMELINE_PHASES.map(ph => `<option value="${ph}">${ph}</option>`).join('')}</select></div>
-              <div class="sm:col-span-2"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Judul Tugas</label><input id="task-title" required placeholder="Contoh: Fitting final kebaya & beskap" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">PIC</label><div class="flex gap-2"><input id="task-pic" value="Salsa & Rafli" class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Fase Waktu</label><select id="task-phase" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${TIMELINE_PHASES.map(ph => `<option value="${ph}">${ph}</option>`).join('')}</select></div>
+              <div class="sm:col-span-2 min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Judul Tugas</label><input id="task-title" required placeholder="Contoh: Fitting final kebaya & beskap" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">PIC</label><div class="flex gap-2"><input id="task-pic" value="Salsa & Rafli" class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
             </form>
           ` : ''}
         </div>
@@ -5047,18 +5045,18 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input value="${esc(ui.kuaSearch)}" oninput="ui.kuaSearch=this.value; renderActiveModule();" placeholder="Cari nama berkas / instansi..." class="px-3.5 py-2 rounded-full text-xs w-full sm:w-52" />
-              <select onchange="ui.kuaFilterStatus=this.value; renderActiveModule();" class="px-3.5 py-2 rounded-full text-xs font-semibold"><option value="ALL" ${ui.kuaFilterStatus==='ALL'?'selected':''}>Semua Status Berkas</option><option value="Selesai / Terbit" ${ui.kuaFilterStatus==='Selesai / Terbit'?'selected':''}>Selesai / Terbit</option><option value="Proses / Fotokopi" ${ui.kuaFilterStatus==='Proses / Fotokopi'?'selected':''}>Proses / Fotokopi</option><option value="Belum Diurus" ${ui.kuaFilterStatus==='Belum Diurus'?'selected':''}>Belum Diurus</option></select>
+              <select onchange="ui.kuaFilterStatus=this.value; renderActiveModule();" class="px-3.5 py-2 rounded-full text-xs font-semibold !w-auto"><option value="ALL" ${ui.kuaFilterStatus==='ALL'?'selected':''}>Semua Status Berkas</option><option value="Selesai / Terbit" ${ui.kuaFilterStatus==='Selesai / Terbit'?'selected':''}>Selesai / Terbit</option><option value="Proses / Fotokopi" ${ui.kuaFilterStatus==='Proses / Fotokopi'?'selected':''}>Proses / Fotokopi</option><option value="Belum Diurus" ${ui.kuaFilterStatus==='Belum Diurus'?'selected':''}>Belum Diurus</option></select>
               <button onclick="ui.kuaDrawerOpen = !ui.kuaDrawerOpen; renderActiveModule();" class="px-4 py-2 rounded-full text-xs font-bold btn-accent">${ui.kuaDrawerOpen ? 'Tutup Form' : '+ Tambah Berkas'}</button>
             </div>
           </div>
 
           ${ui.kuaDrawerOpen ? `
             <form onsubmit="addKuaDoc(event)" class="card-surface rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-              <div class="lg:col-span-2"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Dokumen &amp; Syarat</label><input id="kua-title" required placeholder="Contoh: Surat Izin Orang Tua (N5)" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pihak</label><select id="kua-party" class="w-full px-3 py-2 rounded-xl text-xs font-semibold"><option>Calon Pria</option><option>Calon Wanita</option><option>Bersama / KUA</option></select></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Instansi</label><input id="kua-office" value="Kelurahan / KUA" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Target &amp; Biaya</label><div class="flex gap-1.5"><input id="kua-target" value="H-1 Bulan" class="w-1/2 px-2.5 py-2 rounded-xl text-xs" /><input id="kua-fee" type="number" min="0" value="0" class="w-1/2 px-2.5 py-2 rounded-xl text-xs num-clean" /></div></div>
-              <div class="flex items-end"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan</button></div>
+              <div class="lg:col-span-2 min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Dokumen &amp; Syarat</label><input id="kua-title" required placeholder="Contoh: Surat Izin Orang Tua (N5)" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Pihak</label><select id="kua-party" class="w-full px-3 py-2 rounded-xl text-xs font-semibold"><option>Calon Pria</option><option>Calon Wanita</option><option>Bersama / KUA</option></select></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Instansi</label><input id="kua-office" value="Kelurahan / KUA" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Target &amp; Biaya</label><div class="flex gap-1.5"><input id="kua-target" value="H-1 Bulan" class="w-1/2 px-2.5 py-2 rounded-xl text-xs" /><input id="kua-fee" type="number" min="0" value="0" class="w-1/2 px-2.5 py-2 rounded-xl text-xs num-clean" /></div></div>
+              <div class="flex items-end min-w-0"><button type="submit" class="w-full py-2 px-4 rounded-xl text-xs font-bold btn-accent">Simpan</button></div>
             </form>
           ` : ''}
 
@@ -5090,7 +5088,7 @@
                         <td class="py-3.5 px-3" style="color: var(--text-sec);">${esc(d.office)}</td>
                         <td class="py-3.5 px-3 font-semibold whitespace-nowrap">${esc(d.target)}</td>
                         <td class="py-3.5 px-3 font-bold num-clean whitespace-nowrap">${formatRp(d.fee)}</td>
-                        <td class="py-3.5 px-3 whitespace-nowrap"><select onchange="updateKuaStatus('${d.id}', this.value)" class="px-3 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer ${statClass}"><option value="Selesai / Terbit" ${d.status==='Selesai / Terbit'?'selected':''}>Selesai / Terbit</option><option value="Proses / Fotokopi" ${d.status==='Proses / Fotokopi'?'selected':''}>Proses / Fotokopi</option><option value="Belum Diurus" ${d.status==='Belum Diurus'?'selected':''}>Belum Diurus</option></select></td>
+                        <td class="py-3.5 px-3 whitespace-nowrap"><select onchange="updateKuaStatus('${d.id}', this.value)" class="px-3 py-1 rounded-full text-[11px] font-bold border-0 cursor-pointer !w-auto ${statClass}"><option value="Selesai / Terbit" ${d.status==='Selesai / Terbit'?'selected':''}>Selesai / Terbit</option><option value="Proses / Fotokopi" ${d.status==='Proses / Fotokopi'?'selected':''}>Proses / Fotokopi</option><option value="Belum Diurus" ${d.status==='Belum Diurus'?'selected':''}>Belum Diurus</option></select></td>
                         <td class="py-3.5 px-4 text-right whitespace-nowrap"><button onclick="deleteKuaDoc('${d.id}')" class="p-1.5 rounded-lg pill-3d text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
                       </tr>`;
                   }).join('')}
@@ -5167,9 +5165,9 @@
 
           <div class="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 no-print">
             <div class="flex items-center gap-1.5 text-xs">
-              <span class="font-semibold text-[11px]" style="color: var(--text-sec);">Mulai Sesi 1:</span>
-              <input id="shift-time-input" type="time" value="${state.rundown[0]?.start || '04:00'}" class="px-2.5 py-1.5 rounded-xl text-xs num-clean font-bold" />
-              <button onclick="shiftAllRundownTimes()" class="px-3 py-1.5 rounded-xl text-[11px] font-bold pill-3d">Geser Jam</button>
+              <span class="font-semibold text-[11px] shrink-0" style="color: var(--text-sec);">Mulai Sesi 1:</span>
+              <input id="shift-time-input" type="time" value="${state.rundown[0]?.start || '04:00'}" class="px-2.5 py-1.5 rounded-xl text-xs num-clean font-bold !w-auto" />
+              <button onclick="shiftAllRundownTimes()" class="px-3 py-1.5 rounded-xl text-[11px] font-bold pill-3d shrink-0">Geser Jam</button>
             </div>
             <button onclick="openAddRundownModal()" class="px-3.5 py-1.5 rounded-full text-xs font-bold btn-accent inline-flex items-center gap-1">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -5200,9 +5198,9 @@
         <div class="card-surface rounded-[26px] p-5 sm:p-6 space-y-4">
           <div><span class="text-[10px] font-bold uppercase tracking-widest" style="color: var(--gold);">FAMILY &amp; FIELD COORDINATORS</span><h3 class="font-serif-ed text-2xl sm:text-3xl font-bold mt-0.5">Susunan Panitia Keluarga &amp; PIC</h3><p class="text-xs" style="color: var(--text-sec);">Daftar koordinator lapangan keluarga beserta kontak WhatsApp.</p></div>
           <form onsubmit="addCommittee(event)" class="p-4 rounded-2xl subtle-surface grid grid-cols-1 sm:grid-cols-3 gap-3 no-print">
-            <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Koordinator</label><input id="com-name" required placeholder="Om Budi Santoso" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-            <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jabatan / Tugas</label><input id="com-role" required placeholder="Ketua Panitia / PIC Konsumsi" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-            <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">No. WhatsApp (08... / 628...)</label><div class="flex gap-2"><input id="com-phone" placeholder="081234567890" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">+ Tambah</button></div></div>
+            <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Koordinator</label><input id="com-name" required placeholder="Om Budi Santoso" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+            <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jabatan / Tugas</label><input id="com-role" required placeholder="Ketua Panitia / PIC Konsumsi" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+            <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">No. WhatsApp (08... / 628...)</label><div class="flex gap-2"><input id="com-phone" placeholder="081234567890" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">+ Tambah</button></div></div>
           </form>
           <div class="space-y-2.5">
             ${state.committee.length ? state.committee.map(c => {
@@ -5275,20 +5273,20 @@
 
               <form onsubmit="saveProfileFromSettings(event)" class="space-y-3.5 text-xs">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Panggilan Wanita</label><input id="set-bnick" value="${esc(p.brideNick)}" required class="w-full px-3.5 py-2.5 rounded-xl font-semibold" /></div>
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Panggilan Pria</label><input id="set-gnick" value="${esc(p.groomNick)}" required class="w-full px-3.5 py-2.5 rounded-xl font-semibold" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Panggilan Wanita</label><input id="set-bnick" value="${esc(p.brideNick)}" required class="w-full px-3.5 py-2.5 rounded-xl font-semibold" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Panggilan Pria</label><input id="set-gnick" value="${esc(p.groomNick)}" required class="w-full px-3.5 py-2.5 rounded-xl font-semibold" /></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Lengkap Calon Wanita</label><input id="set-bname" value="${esc(p.brideName)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Lengkap Calon Pria</label><input id="set-gname" value="${esc(p.groomName)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Lengkap Calon Wanita</label><input id="set-bname" value="${esc(p.brideName)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Lengkap Calon Pria</label><input id="set-gname" value="${esc(p.groomName)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Tanggal Pernikahan (Hari H)</label><input id="set-date" type="date" value="${esc(p.weddingDate)}" required class="w-full px-3.5 py-2.5 rounded-xl num-clean font-semibold" /></div>
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jam Akad Nikah</label><input id="set-time" type="time" value="${esc(p.weddingTime)}" class="w-full px-3.5 py-2.5 rounded-xl num-clean font-semibold" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Tanggal Pernikahan (Hari H)</label><input id="set-date" type="date" value="${esc(p.weddingDate)}" required class="w-full px-3.5 py-2.5 rounded-xl num-clean font-semibold" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Jam Akad Nikah</label><input id="set-time" type="time" value="${esc(p.weddingTime)}" class="w-full px-3.5 py-2.5 rounded-xl num-clean font-semibold" /></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Venue / Gedung</label><input id="set-vshort" value="${esc(p.venueShort)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
-                  <div><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kota Lokasi Acara</label><input id="set-vcity" value="${esc(p.venueCity)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Venue / Gedung</label><input id="set-vshort" value="${esc(p.venueShort)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
+                  <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kota Lokasi Acara</label><input id="set-vcity" value="${esc(p.venueCity)}" class="w-full px-3.5 py-2.5 rounded-xl" /></div>
                 </div>
                 <div class="pt-1"><button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold btn-accent inline-flex items-center gap-2 shadow-xs"><i data-lucide="check" class="w-4 h-4"></i><span>Simpan Perubahan Profil</span></button></div>
               </form>
@@ -5317,9 +5315,9 @@
             <div class="card-surface rounded-[26px] p-5 sm:p-6 space-y-4">
               <div><span class="text-[10px] font-bold uppercase tracking-widest" style="color: var(--gold);">SAVINGS POCKETS &amp; ACCOUNTS</span><h3 class="font-serif-ed text-2xl font-bold mt-0.5">Kelola Kantong / Rekening Tabungan</h3><p class="text-xs mt-0.5" style="color: var(--text-sec);">Bebas tambah rekening bank, deposito, reksadana, atau e-wallet sesuai kebutuhan kalian. Otomatis sinkron ke <strong>Tabungan Nikah</strong>.</p></div>
               <form onsubmit="addSavingsPocketFromSettings(event)" class="p-3.5 rounded-2xl subtle-surface grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input id="set-pk-name" required placeholder="Nama Kantong (cth: SeaBank Nikah)" class="px-3 py-2 rounded-xl text-xs font-semibold" />
-                <input id="set-pk-acc" placeholder="Bank / No. Rek (cth: SeaBank • 9012...)" class="px-3 py-2 rounded-xl text-xs" />
-                <div class="flex gap-1.5"><input id="set-pk-target" type="number" min="0" step="any" placeholder="Target" value="20000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /><button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">+ Tambah</button></div>
+                <input id="set-pk-name" required placeholder="Nama Kantong (cth: SeaBank Nikah)" class="px-3 py-2 rounded-xl text-xs font-semibold min-w-0" />
+                <input id="set-pk-acc" placeholder="Bank / No. Rek (cth: SeaBank • 9012...)" class="px-3 py-2 rounded-xl text-xs min-w-0" />
+                <div class="flex gap-1.5 min-w-0"><input id="set-pk-target" type="number" min="0" step="any" placeholder="Target" value="20000000" class="w-full px-3 py-2 rounded-xl text-xs num-clean" /><button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">+ Tambah</button></div>
               </form>
               <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
                 ${state.savingsPockets.map(pk => {
@@ -5452,7 +5450,7 @@
                   <div class="text-xs font-bold">Ikutkan Seserahan &amp; Mahar ke Total Budget</div>
                   <div class="text-[11px]" style="color: var(--text-muted);">${isSyncedIncluded ? 'Aktif — terhitung di Dashboard & Budget' : 'Nonaktif — dipisah dari total budget utama'}</div>
                 </div>
-                <input type="checkbox" ${isSyncedIncluded ? 'checked' : ''} onchange="toggleIncludeSeserahanMahar(this.checked)" class="w-4 h-4 accent-[var(--accent)] cursor-pointer" />
+                <input type="checkbox" ${isSyncedIncluded ? 'checked' : ''} onchange="toggleIncludeSeserahanMahar(this.checked)" class="w-4 h-4 accent-[var(--accent)] cursor-pointer shrink-0 !w-4" />
               </label>
             </div>
 
@@ -5754,8 +5752,8 @@
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Tambah Warna ke Palet</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveNewPaletteSwatch(event)" class="space-y-3 text-xs">
           <div class="grid grid-cols-3 gap-3 items-end">
-            <div><label class="block font-bold mb-1">Pilih Warna</label><input id="sw-color-picker" type="color" value="#4E7A34" oninput="document.getElementById('sw-hex-text').value=this.value.toUpperCase();" class="w-full h-10 p-1 rounded-xl cursor-pointer" /></div>
-            <div class="col-span-2"><label class="block font-bold mb-1">Kode HEX</label><input id="sw-hex-text" value="#4E7A34" oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) document.getElementById('sw-color-picker').value=this.value;" required class="w-full px-3 py-2.5 rounded-xl font-bold num-clean uppercase" /></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Pilih Warna</label><input id="sw-color-picker" type="color" value="#4E7A34" oninput="document.getElementById('sw-hex-text').value=this.value.toUpperCase();" class="w-full h-10 p-1 rounded-xl cursor-pointer" /></div>
+            <div class="col-span-2 min-w-0"><label class="block font-bold mb-1">Kode HEX</label><input id="sw-hex-text" value="#4E7A34" oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) document.getElementById('sw-color-picker').value=this.value;" required class="w-full px-3 py-2.5 rounded-xl font-bold num-clean uppercase" /></div>
           </div>
           <div><label class="block font-bold mb-1">Peran / Keterangan Warna</label><input id="sw-role" required placeholder="Contoh: Kebaya Resepsi / Kain Bridesmaid / Bunga" class="w-full px-3 py-2 rounded-xl" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Tambahkan Warna</button>
@@ -6045,22 +6043,22 @@
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Barang Seserahan</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditSeserahan(event, '${id}')" class="space-y-3 text-xs">
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-bold mb-1">Pihak</label><select id="ed-ssside" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="wanita" ${it.side==='wanita'?'selected':''}>Seserahan Wanita</option><option value="pria" ${it.side==='pria'?'selected':''}>Seserahan Pria</option></select></div>
-            <div><label class="block font-bold mb-1">Kategori</label><select id="ed-sscat" class="w-full px-3 py-2 rounded-xl font-semibold">${SESERAHAN_CATEGORIES.map(c => `<option value="${c.id}" ${it.category===c.id?'selected':''}>${c.id}</option>`).join('')}</select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Pihak</label><select id="ed-ssside" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="wanita" ${it.side==='wanita'?'selected':''}>Seserahan Wanita</option><option value="pria" ${it.side==='pria'?'selected':''}>Seserahan Pria</option></select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Kategori</label><select id="ed-sscat" class="w-full px-3 py-2 rounded-xl font-semibold">${SESERAHAN_CATEGORIES.map(c => `<option value="${c.id}" ${it.category===c.id?'selected':''}>${c.id}</option>`).join('')}</select></div>
           </div>
-          <div><label class="block font-bold mb-1">Nama Barang</label><input id="ed-ssitem" value="${esc(it.item)}" required class="w-full px-3 py-2 rounded-xl" /></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Nama Barang</label><input id="ed-ssitem" value="${esc(it.item)}" required class="w-full px-3 py-2 rounded-xl" /></div>
           <div class="grid grid-cols-3 gap-2">
-            <div><label class="block font-bold mb-1">Sistem Beli</label><select id="ed-ssmethod" class="w-full px-2.5 py-2 rounded-xl font-semibold">${PURCHASE_METHODS.map(pm => `<option value="${pm}" ${(it.purchaseMethod||'Online')===pm?'selected':''}>${pm}</option>`).join('')}</select></div>
-            <div><label class="block font-bold mb-1">Tanggal Beli</label><input id="ed-ssdate" type="date" value="${esc(it.purchaseDate || '')}" class="w-full px-2.5 py-2 rounded-xl num-clean" /></div>
-            <div><label class="block font-bold mb-1">Status</label><select id="ed-ssstat" class="w-full px-2.5 py-2 rounded-xl font-semibold">${SESERAHAN_STATUSES.map(st => `<option ${it.status===st?'selected':''}>${st}</option>`).join('')}</select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Sistem Beli</label><select id="ed-ssmethod" class="w-full px-2.5 py-2 rounded-xl font-semibold">${PURCHASE_METHODS.map(pm => `<option value="${pm}" ${(it.purchaseMethod||'Online')===pm?'selected':''}>${pm}</option>`).join('')}</select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Tanggal Beli</label><input id="ed-ssdate" type="date" value="${esc(it.purchaseDate || '')}" class="w-full px-2.5 py-2 rounded-xl num-clean" /></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Status</label><select id="ed-ssstat" class="w-full px-2.5 py-2 rounded-xl font-semibold">${SESERAHAN_STATUSES.map(st => `<option ${it.status===st?'selected':''}>${st}</option>`).join('')}</select></div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-bold mb-1">Vendor / Toko</label><input id="ed-ssven" value="${esc(it.vendor || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
-            <div><label class="block font-bold mb-1">Detail / Link Produk</label><input id="ed-sslink" value="${esc(it.link || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Vendor / Toko</label><input id="ed-ssven" value="${esc(it.vendor || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Detail / Link Produk</label><input id="ed-sslink" value="${esc(it.link || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-bold mb-1">Qty &amp; Set</label><div class="flex gap-1"><input id="ed-ssqty" type="number" min="1" value="${it.qty}" class="w-1/3 px-2 py-2 rounded-xl num-clean" /><input id="ed-ssunit" value="${esc(it.unit || '1')}" class="w-2/3 px-2 py-2 rounded-xl" /></div></div>
-            <div><label class="block font-bold mb-1">Harga (${cur.symbol})</label><input id="ed-ssprice" type="number" min="0" step="any" value="${it.price}" required class="w-full px-3 py-2 rounded-xl num-clean font-bold" /></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Qty &amp; Set</label><div class="flex gap-1"><input id="ed-ssqty" type="number" min="1" value="${it.qty}" class="w-1/3 px-2 py-2 rounded-xl num-clean" /><input id="ed-ssunit" value="${esc(it.unit || '1')}" class="w-2/3 px-2 py-2 rounded-xl" /></div></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Harga (${cur.symbol})</label><input id="ed-ssprice" type="number" min="0" step="any" value="${it.price}" required class="w-full px-3 py-2 rounded-xl num-clean font-bold" /></div>
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Barang Seserahan</button>
         </form>
@@ -6112,11 +6110,11 @@
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Item Mahar</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditMaharItem(event, '${id}')" class="space-y-3 text-xs">
-          <div><label class="block font-bold mb-1">Jenis Mahar</label><select id="ed-mhtype" class="w-full px-3 py-2 rounded-xl font-semibold">${MAHAR_TYPES.map(tp => `<option ${m.type===tp?'selected':''}>${tp}</option>`).join('')}</select></div>
-          <div><label class="block font-bold mb-1">Nama Item Mahar</label><input id="ed-mhname" value="${esc(m.name)}" required class="w-full px-3 py-2 rounded-xl" /></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Detail Berat / Nominal</label><input id="ed-mhspec" value="${esc(m.spec || '')}" class="w-full px-3 py-2 rounded-xl" /></div><div><label class="block font-bold mb-1">Vendor / Toko</label><input id="ed-mhven" value="${esc(m.vendor || '')}" class="w-full px-3 py-2 rounded-xl" /></div></div>
-          <div class="grid grid-cols-3 gap-2"><div><label class="block font-bold mb-1">Budget</label><input id="ed-mhbdg" type="number" min="0" step="any" value="${m.budget}" class="w-full px-2.5 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">Realisasi</label><input id="ed-mhact" type="number" min="0" step="any" value="${m.actual}" class="w-full px-2.5 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">Status</label><select id="ed-mhstat" class="w-full px-2.5 py-2 rounded-xl font-semibold">${MAHAR_STATUSES.map(st => `<option ${m.status===st?'selected':''}>${st}</option>`).join('')}</select></div></div>
-          <div><label class="block font-bold mb-1">Catatan Sertifikat / Penyimpanan</label><input id="ed-mhnote" value="${esc(m.note || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Jenis Mahar</label><select id="ed-mhtype" class="w-full px-3 py-2 rounded-xl font-semibold">${MAHAR_TYPES.map(tp => `<option ${m.type===tp?'selected':''}>${tp}</option>`).join('')}</select></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Nama Item Mahar</label><input id="ed-mhname" value="${esc(m.name)}" required class="w-full px-3 py-2 rounded-xl" /></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Detail Berat / Nominal</label><input id="ed-mhspec" value="${esc(m.spec || '')}" class="w-full px-3 py-2 rounded-xl" /></div><div class="min-w-0"><label class="block font-bold mb-1">Vendor / Toko</label><input id="ed-mhven" value="${esc(m.vendor || '')}" class="w-full px-3 py-2 rounded-xl" /></div></div>
+          <div class="grid grid-cols-3 gap-2"><div class="min-w-0"><label class="block font-bold mb-1">Budget</label><input id="ed-mhbdg" type="number" min="0" step="any" value="${m.budget}" class="w-full px-2.5 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">Realisasi</label><input id="ed-mhact" type="number" min="0" step="any" value="${m.actual}" class="w-full px-2.5 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">Status</label><select id="ed-mhstat" class="w-full px-2.5 py-2 rounded-xl font-semibold">${MAHAR_STATUSES.map(st => `<option ${m.status===st?'selected':''}>${st}</option>`).join('')}</select></div></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Catatan Sertifikat / Penyimpanan</label><input id="ed-mhnote" value="${esc(m.note || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Mahar</button>
         </form>
       `);
@@ -6166,10 +6164,10 @@
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Pos Anggaran</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditExpense(event, '${id}')" class="space-y-3 text-xs">
-          <div><label class="block font-bold mb-1">Kategori</label><select id="ed-ecat" class="w-full px-3 py-2 rounded-xl font-semibold">${categories.map(c => `<option value="${esc(c)}" ${item.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-          <div><label class="block font-bold mb-1">Nama Item</label><input id="ed-eitem" value="${esc(item.item)}" required class="w-full px-3 py-2 rounded-xl" /></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Harga Deal</label><input id="ed-eact" type="number" min="0" step="any" value="${item.actual}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">Sudah Dibayar</label><input id="ed-epaid" type="number" min="0" step="any" value="${item.paid}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
-          <div><label class="block font-bold mb-1">Catatan Termin</label><input id="ed-edue" value="${esc(item.dueNote || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Kategori</label><select id="ed-ecat" class="w-full px-3 py-2 rounded-xl font-semibold">${categories.map(c => `<option value="${esc(c)}" ${item.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Nama Item</label><input id="ed-eitem" value="${esc(item.item)}" required class="w-full px-3 py-2 rounded-xl" /></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Harga Deal</label><input id="ed-eact" type="number" min="0" step="any" value="${item.actual}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">Sudah Dibayar</label><input id="ed-epaid" type="number" min="0" step="any" value="${item.paid}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="min-w-0"><label class="block font-bold mb-1">Catatan Termin</label><input id="ed-edue" value="${esc(item.dueNote || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Perubahan</button>
         </form>
       `);
@@ -6256,8 +6254,8 @@
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Transaksi Tabungan</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditSavingsLog(event, '${id}')" class="space-y-3 text-xs">
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-bold mb-1">Jenis</label><select id="ed-svtype" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="Setoran" ${log.type==='Setoran'?'selected':''}>Setoran (+)</option><option value="Penarikan" ${log.type==='Penarikan'?'selected':''}>Penarikan DP (-)</option></select></div>
-            <div><label class="block font-bold mb-1">Tanggal</label><input id="ed-svdate" type="date" value="${esc(log.date)}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Jenis</label><select id="ed-svtype" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="Setoran" ${log.type==='Setoran'?'selected':''}>Setoran (+)</option><option value="Penarikan" ${log.type==='Penarikan'?'selected':''}>Penarikan DP (-)</option></select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Tanggal</label><input id="ed-svdate" type="date" value="${esc(log.date)}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div>
           </div>
           <div><label class="block font-bold mb-1">Penyetor / Pihak</label><input id="ed-svwho" value="${esc(log.who)}" required class="w-full px-3 py-2 rounded-xl" /></div>
           <div><label class="block font-bold mb-1">Kantong / Rekening</label><select id="ed-svpk" class="w-full px-3 py-2 rounded-xl font-semibold">${state.savingsPockets.map(pk => `<option value="${pk.id}" ${log.pocketId===pk.id?'selected':''}>${esc(pk.name)}</option>`).join('')}</select></div>
@@ -6372,12 +6370,12 @@
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Vendor</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditVendor(event, '${id}')" class="space-y-3 text-xs">
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-bold mb-1">Kategori</label><select id="ed-vcat" class="w-full px-3 py-2 rounded-xl font-semibold">${categories.map(c => `<option value="${esc(c)}" ${v.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-            <div><label class="block font-bold mb-1">Status Pilihan</label><select id="ed-vstat" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="Survey" ${v.status==='Survey'?'selected':''}>Survey / Opsi</option><option value="Deal" ${v.status==='Deal'?'selected':''}>Deal / Dipilih</option><option value="Batal" ${v.status==='Batal'?'selected':''}>Batal</option></select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Kategori</label><select id="ed-vcat" class="w-full px-3 py-2 rounded-xl font-semibold">${categories.map(c => `<option value="${esc(c)}" ${v.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Status Pilihan</label><select id="ed-vstat" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="Survey" ${v.status==='Survey'?'selected':''}>Survey / Opsi</option><option value="Deal" ${v.status==='Deal'?'selected':''}>Deal / Dipilih</option><option value="Batal" ${v.status==='Batal'?'selected':''}>Batal</option></select></div>
           </div>
           <div><label class="block font-bold mb-1">Nama Vendor</label><input id="ed-vname" value="${esc(v.name)}" required class="w-full px-3 py-2 rounded-xl" /></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">PIC</label><input id="ed-vpic" value="${esc(v.pic)}" class="w-full px-3 py-2 rounded-xl" /></div><div><label class="block font-bold mb-1">WhatsApp</label><input id="ed-vphone" value="${esc(v.phone)}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Penawaran / Nilai Kontrak</label><input id="ed-vcon" type="number" min="0" step="any" value="${v.contract}" class="w-full px-3 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">DP Terbayar</label><input id="ed-vpaid" type="number" min="0" step="any" value="${v.paid}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">PIC</label><input id="ed-vpic" value="${esc(v.pic)}" class="w-full px-3 py-2 rounded-xl" /></div><div class="min-w-0"><label class="block font-bold mb-1">WhatsApp</label><input id="ed-vphone" value="${esc(v.phone)}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Penawaran / Nilai Kontrak</label><input id="ed-vcon" type="number" min="0" step="any" value="${v.contract}" class="w-full px-3 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">DP Terbayar</label><input id="ed-vpaid" type="number" min="0" step="any" value="${v.paid}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
           <div><label class="block font-bold mb-1">Catatan Paket / Bonus</label><input id="ed-vnotes" value="${esc(v.notes)}" class="w-full px-3 py-2 rounded-xl" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Vendor</button>
         </form>
@@ -6447,12 +6445,12 @@
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Data Tamu</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditGuest(event, '${id}')" class="space-y-3 text-xs">
           <div><label class="block font-bold mb-1">Nama Tamu</label><input id="ed-gname" value="${esc(g.name)}" required class="w-full px-3 py-2 rounded-xl" /></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Grup Tamu</label><select id="ed-ggrp" class="w-full px-3 py-2 rounded-xl font-semibold">${GUEST_GROUPS.map(grp => `<option ${g.group===grp?'selected':''}>${grp}</option>`).join('')}</select></div><div><label class="block font-bold mb-1">No. WhatsApp</label><input id="ed-gphone" value="${esc(g.phone)}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Grup Tamu</label><select id="ed-ggrp" class="w-full px-3 py-2 rounded-xl font-semibold">${GUEST_GROUPS.map(grp => `<option ${g.group===grp?'selected':''}>${grp}</option>`).join('')}</select></div><div class="min-w-0"><label class="block font-bold mb-1">No. WhatsApp</label><input id="ed-gphone" value="${esc(g.phone)}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-bold mb-1">Status Undangan</label><select id="ed-gsent" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="true" ${g.sent?'selected':''}>Sudah Terkirim</option><option value="false" ${!g.sent?'selected':''}>Belum Terkirim</option></select></div>
-            <div><label class="block font-bold mb-1">Status RSVP</label><select id="ed-grsvp" class="w-full px-3 py-2 rounded-xl font-semibold">${RSVP_OPTIONS.map(r => `<option ${g.rsvp===r?'selected':''}>${r}</option>`).join('')}</select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Status Undangan</label><select id="ed-gsent" class="w-full px-3 py-2 rounded-xl font-semibold"><option value="true" ${g.sent?'selected':''}>Sudah Terkirim</option><option value="false" ${!g.sent?'selected':''}>Belum Terkirim</option></select></div>
+            <div class="min-w-0"><label class="block font-bold mb-1">Status RSVP</label><select id="ed-grsvp" class="w-full px-3 py-2 rounded-xl font-semibold">${RSVP_OPTIONS.map(r => `<option ${g.rsvp===r?'selected':''}>${r}</option>`).join('')}</select></div>
           </div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Pax Dewasa</label><input id="ed-gad" type="number" min="0" value="${g.adults}" class="w-full px-3 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">Pax Anak</label><input id="ed-gkd" type="number" min="0" value="${g.kids}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Pax Dewasa</label><input id="ed-gad" type="number" min="0" value="${g.adults}" class="w-full px-3 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">Pax Anak</label><input id="ed-gkd" type="number" min="0" value="${g.kids}" class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Tamu</button>
         </form>
       `);
@@ -6496,9 +6494,9 @@
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Tambah Sesi Rundown</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveNewRundown(event)" class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Jam Mulai</label><input id="rd-start" type="time" value="09:00" required class="w-full px-3 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">Jam Selesai</label><input id="rd-end" type="time" value="10:00" required class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Jam Mulai</label><input id="rd-start" type="time" value="09:00" required class="w-full px-3 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">Jam Selesai</label><input id="rd-end" type="time" value="10:00" required class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
           <div><label class="block font-bold mb-1">Nama Sesi</label><input id="rd-title" required placeholder="Contoh: Foto Keluarga Besar" class="w-full px-3 py-2 rounded-xl" /></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Lokasi</label><input id="rd-loc" value="Main Hall" class="w-full px-3 py-2 rounded-xl" /></div><div><label class="block font-bold mb-1">PIC</label><input id="rd-pic" value="WO & MC" class="w-full px-3 py-2 rounded-xl" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Lokasi</label><input id="rd-loc" value="Main Hall" class="w-full px-3 py-2 rounded-xl" /></div><div class="min-w-0"><label class="block font-bold mb-1">PIC</label><input id="rd-pic" value="WO & MC" class="w-full px-3 py-2 rounded-xl" /></div></div>
           <div><label class="block font-bold mb-1">Catatan</label><input id="rd-note" class="w-full px-3 py-2 rounded-xl" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Sesi</button>
         </form>
@@ -6515,9 +6513,9 @@
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Edit Sesi Rundown</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveEditRundown(event, '${id}')" class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Jam Mulai</label><input id="ed-rstart" type="time" value="${r.start}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div><div><label class="block font-bold mb-1">Jam Selesai</label><input id="ed-rend" type="time" value="${r.end}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Jam Mulai</label><input id="ed-rstart" type="time" value="${r.start}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div><div class="min-w-0"><label class="block font-bold mb-1">Jam Selesai</label><input id="ed-rend" type="time" value="${r.end}" required class="w-full px-3 py-2 rounded-xl num-clean" /></div></div>
           <div><label class="block font-bold mb-1">Nama Sesi</label><input id="ed-rtitle" value="${esc(r.title)}" required class="w-full px-3 py-2 rounded-xl" /></div>
-          <div class="grid grid-cols-2 gap-3"><div><label class="block font-bold mb-1">Lokasi</label><input id="ed-rloc" value="${esc(r.loc)}" class="w-full px-3 py-2 rounded-xl" /></div><div><label class="block font-bold mb-1">PIC</label><input id="ed-rpic" value="${esc(r.pic)}" class="w-full px-3 py-2 rounded-xl" /></div></div>
+          <div class="grid grid-cols-2 gap-3"><div class="min-w-0"><label class="block font-bold mb-1">Lokasi</label><input id="ed-rloc" value="${esc(r.loc)}" class="w-full px-3 py-2 rounded-xl" /></div><div class="min-w-0"><label class="block font-bold mb-1">PIC</label><input id="ed-rpic" value="${esc(r.pic)}" class="w-full px-3 py-2 rounded-xl" /></div></div>
           <div><label class="block font-bold mb-1">Catatan</label><input id="ed-rnote" value="${esc(r.note || '')}" class="w-full px-3 py-2 rounded-xl" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl font-bold btn-accent">Simpan Perubahan</button>
         </form>
@@ -6672,7 +6670,6 @@
     }
 
     function initApp() {
-      // v66: Do NOT bump _updatedAt or push to Firebase during startup UI initialization
       setTheme(state.theme || 'olive', false);
       setLang(state.lang || 'id', false);
       updateCountdownDOM();
@@ -6694,7 +6691,6 @@
       setInterval(updateCountdownDOM, 1000);
     });
 
-    // v66: Auto-pull latest remote state whenever user returns to app, focuses window, or reconnects
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         triggerAutoSyncPull();
