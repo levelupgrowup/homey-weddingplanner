@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v66 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner v67 by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -339,7 +339,7 @@
                 <div class="text-[11px] font-medium mt-0.5" style="color: var(--text-sec);">@yourhomey_</div>
               </div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v66</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v67</span>
           </div>
 
           <!-- Couple Profile Card -->
@@ -403,7 +403,7 @@
 
         <!-- Subtle Brand Footer -->
         <footer class="pt-4 pb-2 text-center text-[11px]" style="color: var(--text-muted);">
-          Homey — All-in-One Wedding Planner v66 • by <span class="font-semibold">@yourhomey_</span>
+          Homey — All-in-One Wedding Planner v67 • by <span class="font-semibold">@yourhomey_</span>
         </footer>
       </div>
     </main>
@@ -464,9 +464,10 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v66_data';
-    const SYNC_META_KEY = 'homey_planner_v66_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v67_data';
+    const SYNC_META_KEY = 'homey_planner_v67_sync_meta';
     const LEGACY_KEYS = [
+      'homey_planner_v66_data',
       'homey_planner_v65_data',
       'homey_planner_v64_data',
       'homey_planner_v63_data',
@@ -475,6 +476,7 @@
       'homey_planner_v60_data'
     ];
     const LEGACY_SYNC_KEYS = [
+      'homey_planner_v66_sync_meta',
       'homey_planner_v65_sync_meta',
       'homey_planner_v64_sync_meta',
       'homey_planner_v63_sync_meta',
@@ -525,7 +527,7 @@
     }
 
     /* ===================================================================== */
-    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v66)         */
+    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v67)         */
     /* ===================================================================== */
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -855,18 +857,120 @@
     ];
 
     /* ===================================================================== */
-    /* COUPLE SYNC ENGINE v66 (ANTI-STALE-OVERWRITE PROTECTION)              */
+    /* COUPLE SYNC ENGINE v67 (ANTI-STALE-OVERWRITE + SMART MERGE)           */
     /* ===================================================================== */
     const DEVICE_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
     let syncMeta = loadSyncMeta();
     let _syncPushTimer = null;
     let _syncPollTimer = null;
     let _isApplyingRemote = false;
-    let _hasCompletedInitialPull = false; // v66: Block cloud push until initial pull finishes
+    let _hasCompletedInitialPull = false; // v67: Block automatic cloud push until initial pull finishes
     let _bc = null;
     let _fbDb = null;
     let _fbRoomRef = null;
     let _fbAttachedCode = '';
+
+    const MERGEABLE_ARRAY_KEYS = [
+      'expenses', 'vendors', 'guests', 'tasks', 'kuaDocs',
+      'savingsPockets', 'savingsLogs', 'seserahan', 'maharItems',
+      'dresscodeCards', 'rundown', 'committee'
+    ];
+
+    function mergeArrayById(localArr, remoteArr, localTs, remoteTs) {
+      const lArr = Array.isArray(localArr) ? localArr : [];
+      const rArr = Array.isArray(remoteArr) ? remoteArr : [];
+      const map = new Map();
+
+      // Seed with remote items first
+      rArr.forEach(item => {
+        if (item && item.id) {
+          map.set(item.id, { ...item });
+        }
+      });
+
+      // Merge local items by id using _itemUpdatedAt (fallback to state _updatedAt)
+      lArr.forEach(lItem => {
+        if (!lItem || !lItem.id) return;
+        if (!map.has(lItem.id)) {
+          // Unique item added locally by this partner -> keep it
+          map.set(lItem.id, { ...lItem });
+        } else {
+          const rItem = map.get(lItem.id);
+          const lItemTs = Number(lItem._itemUpdatedAt) || localTs || 0;
+          const rItemTs = Number(rItem._itemUpdatedAt) || remoteTs || 0;
+          if (lItemTs >= rItemTs) {
+            map.set(lItem.id, { ...rItem, ...lItem });
+          } else {
+            map.set(lItem.id, { ...lItem, ...rItem });
+          }
+        }
+      });
+
+      return Array.from(map.values());
+    }
+
+    function mergeStates(localState, remoteState) {
+      if (!remoteState || typeof remoteState !== 'object') return localState;
+      if (!localState || typeof localState !== 'object') return remoteState;
+
+      const localTs = Number(localState._updatedAt) || 0;
+      const remoteTs = Number(remoteState._updatedAt) || 0;
+      const preferLocal = localTs >= remoteTs;
+
+      const base = preferLocal
+        ? { ...remoteState, ...localState }
+        : { ...localState, ...remoteState };
+
+      // Merge key-value maps preferring newer fields
+      const mergedProfile = preferLocal
+        ? { ...(remoteState.profile || {}), ...(localState.profile || {}) }
+        : { ...(localState.profile || {}), ...(remoteState.profile || {}) };
+
+      const mergedCategoryBudgets = preferLocal
+        ? { ...(remoteState.categoryBudgets || {}), ...(localState.categoryBudgets || {}) }
+        : { ...(localState.categoryBudgets || {}), ...(remoteState.categoryBudgets || {}) };
+
+      const mergedSeserahanPlafon = preferLocal
+        ? { ...(remoteState.seserahanPlafon || {}), ...(localState.seserahanPlafon || {}) }
+        : { ...(localState.seserahanPlafon || {}), ...(remoteState.seserahanPlafon || {}) };
+
+      const lSesCat = localState.seserahanCatBudgets || {};
+      const rSesCat = remoteState.seserahanCatBudgets || {};
+      const mergedSeserahanCatBudgets = {
+        wanita: preferLocal
+          ? { ...(rSesCat.wanita || {}), ...(lSesCat.wanita || {}) }
+          : { ...(lSesCat.wanita || {}), ...(rSesCat.wanita || {}) },
+        pria: preferLocal
+          ? { ...(rSesCat.pria || {}), ...(lSesCat.pria || {}) }
+          : { ...(lSesCat.pria || {}), ...(rSesCat.pria || {}) }
+      };
+
+      const merged = {
+        ...base,
+        profile: mergedProfile,
+        categoryBudgets: mergedCategoryBudgets,
+        seserahanPlafon: mergedSeserahanPlafon,
+        seserahanCatBudgets: mergedSeserahanCatBudgets,
+        activeModule: localState.activeModule || remoteState.activeModule || 'dashboard',
+        _updatedAt: Math.max(localTs, remoteTs)
+      };
+
+      // Smart merge all array collections by unique id
+      MERGEABLE_ARRAY_KEYS.forEach(key => {
+        merged[key] = mergeArrayById(localState[key], remoteState[key], localTs, remoteTs);
+      });
+
+      // Union masterCategories so categories added by either partner are preserved
+      const catSet = new Set([
+        ...(Array.isArray(remoteState.masterCategories) ? remoteState.masterCategories : []),
+        ...(Array.isArray(localState.masterCategories) ? localState.masterCategories : []),
+        'Seserahan',
+        'Mahar'
+      ]);
+      merged.masterCategories = Array.from(catSet);
+
+      return merged;
+    }
 
     function loadSyncMeta() {
       try {
@@ -978,7 +1082,7 @@
     }
 
     function scheduleCloudPush() {
-      // v66: Never push stale local state before initial remote pull finishes
+      // v67: Never push stale local state before initial remote pull finishes
       if (!syncMeta.roomCode || _isApplyingRemote || !_hasCompletedInitialPull) return;
       clearTimeout(_syncPushTimer);
       _syncPushTimer = setTimeout(() => {
@@ -990,32 +1094,35 @@
       const code = syncMeta.roomCode;
       if (!code) return false;
 
-      // v66: Anti-stale-overwrite guard
+      // v67: Anti-stale-overwrite guard
       if (!forceOverwrite && !_hasCompletedInitialPull) {
         return false;
       }
 
-      // v66: Quick remote _updatedAt check before pushing so partner edits made while closed are never overwritten
+      // v67: Smart merge with latest remote state before pushing so simultaneous partner edits persist cleanly
       if (!forceOverwrite && isFirebaseConfigured()) {
         try {
+          let remoteData = null;
           const dbInst = getFirebaseCompatDatabase();
-          let remoteTs = 0;
           if (dbInst) {
-            const snapTs = await dbInst.ref(`homey_rooms/${code}/_updatedAt`).get();
-            remoteTs = snapTs && snapTs.exists() ? (Number(snapTs.val()) || 0) : 0;
+            const snap = await dbInst.ref(`homey_rooms/${code}`).get();
+            remoteData = snap && snap.exists() ? snap.val() : null;
           } else {
-            const urlTs = getFirebaseRoomUrl(code).replace(/\.json$/, '/_updatedAt.json');
-            const resTs = await fetch(urlTs, { method: 'GET' });
-            if (resTs.ok) remoteTs = Number(await resTs.json()) || 0;
+            const url = getFirebaseRoomUrl(code);
+            const res = await fetch(url, { method: 'GET' });
+            if (res.ok) remoteData = await res.json();
           }
-          const localTs = Number(state._updatedAt) || 0;
-          if (remoteTs > localTs) {
-            await pullStateFromCoupleRoom(code, false);
-            if (!silent) showToast('Ditemukan data terbaru dari pasangan. Data sudah disinkronkan!');
-            return false;
+          if (remoteData && typeof remoteData === 'object') {
+            const merged = mergeStates(state, remoteData);
+            _isApplyingRemote = true;
+            try {
+              state = merged;
+            } finally {
+              _isApplyingRemote = false;
+            }
           }
         } catch (err) {
-          // Proceed only if unable to reach remote metadata
+          // Proceed with local state if remote fetch fails transiently
         }
       }
 
@@ -1083,10 +1190,10 @@
         if (mirrorRaw) {
           try {
             const remoteData = JSON.parse(mirrorRaw);
-            const localTs = Number(state._updatedAt) || 0;
-            const remoteTs = Number(remoteData._updatedAt) || 0;
-            if (isInitialJoin || remoteTs > localTs) {
-              applyRemoteState(remoteData);
+            if (isInitialJoin) {
+              applyRemoteState(remoteData, true);
+            } else {
+              applyRemoteState(remoteData, false);
             }
             _hasCompletedInitialPull = true;
             return true;
@@ -1119,12 +1226,15 @@
         }
         const localTs = Number(state._updatedAt) || 0;
         const remoteTs = Number(remoteData._updatedAt) || 0;
-        // v66: Always apply if remote edit is newer than local edit (even when this app was closed)
-        if (isInitialJoin || (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID)) {
-          applyRemoteState(remoteData);
-          if (!isInitialJoin) {
-            showToast('Data terbaru dari pasangan otomatis disinkronkan!');
-          }
+        // v67: On initial join replace cleanly; otherwise smart-merge so partner edits are never lost
+        if (isInitialJoin) {
+          applyRemoteState(remoteData, true);
+        } else if (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID) {
+          applyRemoteState(remoteData, false);
+          showToast('Data terbaru dari pasangan otomatis disinkronkan!');
+        } else if (remoteData._updatedBy !== DEVICE_CLIENT_ID) {
+          // Even if timestamps are equal/close, merge unique items from partner
+          applyRemoteState(remoteData, false);
         }
         _hasCompletedInitialPull = true;
         syncMeta.lastSyncAt = Date.now();
@@ -1142,58 +1252,60 @@
       }
     }
 
-    function applyRemoteState(remoteData) {
+    function applyRemoteState(remoteData, replaceAll = false) {
       if (!remoteData || typeof remoteData !== 'object') return;
       _isApplyingRemote = true;
       try {
         const def = getDefaultState();
-        const normSes = Array.isArray(remoteData.seserahan)
-          ? remoteData.seserahan.map(it => ({
+        const combinedSource = replaceAll ? remoteData : mergeStates(state, remoteData);
+
+        const normSes = Array.isArray(combinedSource.seserahan)
+          ? combinedSource.seserahan.map(it => ({
               ...it,
               purchaseMethod: it.purchaseMethod || 'Online',
               purchaseDate: it.purchaseDate || '',
               price: it.price !== undefined ? Number(it.price) || 0 : (Number(it.actual) || Number(it.budget) || 0)
             }))
           : def.seserahan;
-        const mergedCats = Array.isArray(remoteData.masterCategories) && remoteData.masterCategories.length
-          ? Array.from(new Set([...remoteData.masterCategories, 'Seserahan', 'Mahar']))
+        const mergedCats = Array.isArray(combinedSource.masterCategories) && combinedSource.masterCategories.length
+          ? Array.from(new Set([...combinedSource.masterCategories, 'Seserahan', 'Mahar']))
           : def.masterCategories;
-        const incFlag = remoteData.includeSeserahanMaharInBudget !== undefined
-          ? Boolean(remoteData.includeSeserahanMaharInBudget)
+        const incFlag = combinedSource.includeSeserahanMaharInBudget !== undefined
+          ? Boolean(combinedSource.includeSeserahanMaharInBudget)
           : def.includeSeserahanMaharInBudget;
-        const tBdg = Number(remoteData.targetBudget) || def.targetBudget;
-        const pGuests = remoteData.plannedGuestCount !== undefined ? Number(remoteData.plannedGuestCount) : def.plannedGuestCount;
+        const tBdg = Number(combinedSource.targetBudget) || def.targetBudget;
+        const pGuests = combinedSource.plannedGuestCount !== undefined ? Number(combinedSource.plannedGuestCount) : def.plannedGuestCount;
         const currentTab = state.activeModule;
 
         const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-          remoteData.expenses || def.expenses,
-          remoteData.vendors || def.vendors
+          combinedSource.expenses || def.expenses,
+          combinedSource.vendors || def.vendors
         );
 
         state = {
           ...def,
-          ...remoteData,
+          ...combinedSource,
           expenses: normExp,
           vendors: normVen,
-          guests: normalizeGuestsList(remoteData.guests || def.guests),
-          activeModule: currentTab || remoteData.activeModule || 'dashboard',
-          currency: CURRENCY_CONFIG[remoteData.currency] ? remoteData.currency : (state.currency || 'IDR'),
+          guests: normalizeGuestsList(combinedSource.guests || def.guests),
+          activeModule: currentTab || combinedSource.activeModule || 'dashboard',
+          currency: CURRENCY_CONFIG[combinedSource.currency] ? combinedSource.currency : (state.currency || 'IDR'),
           targetBudget: tBdg,
           plannedGuestCount: pGuests,
-          categoryBudgets: (remoteData.categoryBudgets && Object.keys(remoteData.categoryBudgets).length)
-            ? remoteData.categoryBudgets
+          categoryBudgets: (combinedSource.categoryBudgets && Object.keys(combinedSource.categoryBudgets).length)
+            ? combinedSource.categoryBudgets
             : computeSmartWeddingBudgetSplit(tBdg, pGuests, mergedCats, incFlag),
           includeSeserahanMaharInBudget: incFlag,
-          seserahanPlafon: { ...def.seserahanPlafon, ...(remoteData.seserahanPlafon || {}) },
+          seserahanPlafon: { ...def.seserahanPlafon, ...(combinedSource.seserahanPlafon || {}) },
           seserahanCatBudgets: {
-            wanita: (remoteData.seserahanCatBudgets && remoteData.seserahanCatBudgets.wanita) ? remoteData.seserahanCatBudgets.wanita : def.seserahanCatBudgets.wanita,
-            pria: (remoteData.seserahanCatBudgets && remoteData.seserahanCatBudgets.pria) ? remoteData.seserahanCatBudgets.pria : def.seserahanCatBudgets.pria
+            wanita: (combinedSource.seserahanCatBudgets && combinedSource.seserahanCatBudgets.wanita) ? combinedSource.seserahanCatBudgets.wanita : def.seserahanCatBudgets.wanita,
+            pria: (combinedSource.seserahanCatBudgets && combinedSource.seserahanCatBudgets.pria) ? combinedSource.seserahanCatBudgets.pria : def.seserahanCatBudgets.pria
           },
           seserahan: normSes,
-          customPalettes: Array.isArray(remoteData.customPalettes) && remoteData.customPalettes.length ? remoteData.customPalettes : def.customPalettes,
-          moodboardThemeNote: remoteData.moodboardThemeNote || def.moodboardThemeNote,
-          dresscodeCards: Array.isArray(remoteData.dresscodeCards) ? remoteData.dresscodeCards : migrateMoodboardCards(remoteData.dresscodeCards),
-          profile: { ...def.profile, ...(remoteData.profile || {}) },
+          customPalettes: Array.isArray(combinedSource.customPalettes) && combinedSource.customPalettes.length ? combinedSource.customPalettes : def.customPalettes,
+          moodboardThemeNote: combinedSource.moodboardThemeNote || def.moodboardThemeNote,
+          dresscodeCards: Array.isArray(combinedSource.dresscodeCards) ? combinedSource.dresscodeCards : migrateMoodboardCards(combinedSource.dresscodeCards),
+          profile: { ...def.profile, ...(combinedSource.profile || {}) },
           masterCategories: mergedCats
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1222,12 +1334,8 @@
         _bc.onmessage = ev => {
           const msg = ev.data;
           if (msg && msg.type === 'ROOM_UPDATE' && msg.roomCode === syncMeta.roomCode && msg.sender !== DEVICE_CLIENT_ID) {
-            const localTs = Number(state._updatedAt) || 0;
-            const remoteTs = Number(msg.payload?._updatedAt) || 0;
-            if (remoteTs > localTs) {
-              applyRemoteState(msg.payload);
-              showToast('Pembaruan dari perangkat pasangan diterima');
-            }
+            applyRemoteState(msg.payload, false);
+            showToast('Pembaruan dari perangkat pasangan digabungkan!');
           }
         };
       }
@@ -1246,10 +1354,8 @@
           _fbRoomRef.on('value', snap => {
             const remoteData = snap ? snap.val() : null;
             if (!remoteData || typeof remoteData !== 'object') return;
-            const localTs = Number(state._updatedAt) || 0;
-            const remoteTs = Number(remoteData._updatedAt) || 0;
-            if (remoteTs > localTs && remoteData._updatedBy !== DEVICE_CLIENT_ID) {
-              applyRemoteState(remoteData);
+            if (remoteData._updatedBy !== DEVICE_CLIENT_ID) {
+              applyRemoteState(remoteData, false);
               showToast('Data baru dari pasangan tersinkron!');
             }
             _hasCompletedInitialPull = true;
@@ -1272,14 +1378,14 @@
       }
     }
 
-    // v66: Auto-sync whenever partner returns to app, focuses window, or regains internet
+    // v67: Auto-sync whenever partner returns to app, focuses window, or regains internet
     let _lastAutoPullAt = 0;
     function triggerAutoSyncPull() {
       if (!syncMeta.roomCode) return;
       const now = Date.now();
       if (now - _lastAutoPullAt < 1800) return;
       _lastAutoPullAt = now;
-      _hasCompletedInitialPull = false; // v66: Lock push until pull finishes
+      _hasCompletedInitialPull = false; // v67: Lock push until pull finishes
       pullStateFromCoupleRoom(syncMeta.roomCode, false);
       startCoupleRoomListener();
     }
@@ -1360,20 +1466,20 @@
       openModal(`
         <div class="flex items-center justify-between gap-2">
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-widest" style="color: var(--gold);">COUPLE SYNC ROOM</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-widest" style="color: var(--gold);">COUPLE SYNC ROOM (SMART MERGE v67)</span>
             <h3 class="font-serif-ed text-2xl font-bold">Sinkron Berdua (Tanpa Login)</h3>
           </div>
           <button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
 
         <p class="text-xs leading-relaxed" style="color: var(--text-sec);">
-          Kelola persiapan pernikahan ${esc(p.brideNick)} &amp; ${esc(p.groomNick)} dari dua HP berbeda tanpa perlu email atau password. Cukup bagikan <strong>Kode Ruang Pasangan</strong>. Perubahan terakhir selalu otomatis tersinkron saat pasangan membuka aplikasi.
+          Kelola persiapan pernikahan ${esc(p.brideNick)} &amp; ${esc(p.groomNick)} secara <strong>berbarengan</strong> dari dua HP berbeda tanpa saling menimpa. Perubahan masing-masing otomatis digabung (<em>Smart Merge</em>) dan langsung sinkron.
         </p>
 
         ${hasFb ? `
           <div class="p-3 rounded-2xl btn-mint text-xs font-bold flex items-center gap-2">
             <i data-lucide="cloud-check" class="w-4 h-4 shrink-0"></i>
-            <span>Server Sinkron Online Aktif (Siap Lintas Perangkat)</span>
+            <span>Server Sinkron Online Aktif (Siap Edit Berbarengan)</span>
           </div>
         ` : ''}
 
@@ -1954,7 +2060,7 @@
       }
     }
 
-    // v66: Separate local-only UI saves from real user-edit cloud pushes
+    // v67: Separate local-only UI saves from real user-edit cloud pushes
     function saveStateLocalOnly() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -2072,6 +2178,7 @@
           state.expenses[existingIdx].actual = contractAmt;
           state.expenses[existingIdx].paid = paidAmt;
           state.expenses[existingIdx].dueNote = paidAmt >= contractAmt && contractAmt > 0 ? 'Lunas' : 'DP / Termin Vendor';
+          state.expenses[existingIdx]._itemUpdatedAt = Date.now();
         } else {
           state.expenses.unshift({
             id: 'e_vn_' + Date.now(),
@@ -2081,7 +2188,8 @@
             est: contractAmt,
             actual: contractAmt,
             paid: paidAmt,
-            dueNote: paidAmt >= contractAmt && contractAmt > 0 ? 'Lunas' : 'DP / Termin Vendor'
+            dueNote: paidAmt >= contractAmt && contractAmt > 0 ? 'Lunas' : 'DP / Termin Vendor',
+            _itemUpdatedAt: Date.now()
           });
         }
         if (!silentToast) showToast(`"${v.name}" dipilih & otomatis tercatat di Budget!`);
@@ -2426,7 +2534,7 @@
 
     function switchModule(modId) {
       state.activeModule = modId;
-      saveStateLocalOnly(); // v66: Tab switch should never bump _updatedAt or overwrite partner data
+      saveStateLocalOnly(); // v67: Tab switch should never bump _updatedAt or overwrite partner data
       renderSidebarAndHeader();
       renderActiveModule();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4176,6 +4284,7 @@
       if (!g) return;
       g.sent = !g.sent;
       g.sendStatus = g.sent ? 'Sudah Terkirim' : 'Belum Terkirim';
+      g._itemUpdatedAt = Date.now();
       saveState(true);
       renderActiveModule();
       showToast(g.sent ? `Undangan "${g.name}" ditandai Terkirim` : `Status "${g.name}" diubah ke Belum Terkirim`);
@@ -4191,6 +4300,7 @@
       if (!g.sent) {
         g.sent = true;
         g.sendStatus = 'Sudah Terkirim';
+        g._itemUpdatedAt = Date.now();
         saveState(true);
         renderActiveModule();
       }
@@ -5411,7 +5521,7 @@
               </div>
 
               <p class="text-xs leading-relaxed" style="color: var(--text-sec);">
-                Pasangan wanita &amp; pria bisa mengisi dan memantau data dari HP masing-masing tanpa email/password menggunakan <strong>Kode Ruang Pasangan</strong>.
+                Pasangan wanita &amp; pria bisa mengisi dan memantau data secara <strong>berbarengan</strong> dari HP masing-masing tanpa saling menimpa menggunakan <strong>Kode Ruang Pasangan</strong>.
               </p>
 
               ${roomCode ? `
@@ -5800,7 +5910,8 @@
         category: cat,
         title: title,
         bullets: bullets,
-        photos: []
+        photos: [],
+        _itemUpdatedAt: Date.now()
       });
       ui.mbAddCardOpen = false;
       if (ui.mbCatFilter !== 'ALL' && ui.mbCatFilter !== cat) ui.mbCatFilter = cat;
@@ -5832,6 +5943,7 @@
         state.dresscodeCards[idx].category = document.getElementById('ed-dccat').value.trim() || 'Busana & Attire';
         state.dresscodeCards[idx].title = document.getElementById('ed-dctitle').value.trim();
         state.dresscodeCards[idx].bullets = parseBulletText(document.getElementById('ed-dcbullets').value);
+        state.dresscodeCards[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -5855,6 +5967,7 @@
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             if (!dc.photos) dc.photos = [];
             dc.photos.push(canvas.toDataURL('image/jpeg', 0.74));
+            dc._itemUpdatedAt = Date.now();
             saveState(); renderActiveModule();
           };
           img.src = e.target.result;
@@ -5862,7 +5975,7 @@
         reader.readAsDataURL(file);
       });
     }
-    function removeDresscodePhoto(id, idx) { const dc = state.dresscodeCards.find(x => x.id === id); if (dc && dc.photos) { dc.photos.splice(idx, 1); saveState(); renderActiveModule(); } }
+    function removeDresscodePhoto(id, idx) { const dc = state.dresscodeCards.find(x => x.id === id); if (dc && dc.photos) { dc.photos.splice(idx, 1); dc._itemUpdatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function openLightbox(src, title) {
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-xl font-bold">${esc(title)}</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
@@ -5900,8 +6013,8 @@
       const newName = (document.getElementById('ed-mcat-name').value || '').trim();
       if (!newName || newName === oldName) { closeModal(); return; }
       state.masterCategories = getAllCategories().map(c => c === oldName ? newName : c);
-      state.expenses.forEach(exp => { if (exp.category === oldName) exp.category = newName; });
-      state.vendors.forEach(ven => { if (ven.category === oldName) ven.category = newName; });
+      state.expenses.forEach(exp => { if (exp.category === oldName) { exp.category = newName; exp._itemUpdatedAt = Date.now(); } });
+      state.vendors.forEach(ven => { if (ven.category === oldName) { ven.category = newName; ven._itemUpdatedAt = Date.now(); } });
       if (state.categoryBudgets && state.categoryBudgets.hasOwnProperty(oldName)) {
         state.categoryBudgets[newName] = state.categoryBudgets[oldName];
         delete state.categoryBudgets[oldName];
@@ -5935,7 +6048,8 @@
         name: nameVal,
         accountNo: accVal,
         bank: accVal.split('•')[0].trim() || 'Tabungan',
-        targetShare: tgtVal
+        targetShare: tgtVal,
+        _itemUpdatedAt: Date.now()
       });
       saveState(); renderActiveModule();
     }
@@ -5999,6 +6113,7 @@
         if (it.status === 'Done' && !it.purchaseDate) {
           it.purchaseDate = new Date().toISOString().split('T')[0];
         }
+        it._itemUpdatedAt = Date.now();
         saveState(); renderActiveModule();
       }
     }
@@ -6009,6 +6124,7 @@
         if (field === 'status' && val === 'Done' && !it.purchaseDate) {
           it.purchaseDate = new Date().toISOString().split('T')[0];
         }
+        it._itemUpdatedAt = Date.now();
         saveState(); renderActiveModule();
       }
     }
@@ -6030,7 +6146,8 @@
         link: document.getElementById('ss-link').value.trim(),
         qty: qty,
         unit: document.getElementById('ss-unit').value.trim() || '1',
-        price: priceVal
+        price: priceVal,
+        _itemUpdatedAt: Date.now()
       });
       ui.sesActiveParty = sideVal;
       ui.sesCollapsedCats[catVal] = false;
@@ -6081,6 +6198,7 @@
         state.seserahan[idx].qty = Math.max(1, Number(document.getElementById('ed-ssqty').value) || 1);
         state.seserahan[idx].unit = document.getElementById('ed-ssunit').value.trim() || '1';
         state.seserahan[idx].price = Math.max(0, Number(document.getElementById('ed-ssprice').value) || 0);
+        state.seserahan[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6098,11 +6216,11 @@
         </form>
       `);
     }
-    function toggleMaharDone(id) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = m.status === 'Sudah Siap' ? 'Belum Dibeli' : 'Sudah Siap'; saveState(); renderActiveModule(); } }
-    function updateMaharStatus(id, val) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = val; saveState(); renderActiveModule(); } }
+    function toggleMaharDone(id) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = m.status === 'Sudah Siap' ? 'Belum Dibeli' : 'Sudah Siap'; m._itemUpdatedAt = Date.now(); saveState(); renderActiveModule(); } }
+    function updateMaharStatus(id, val) { const m = state.maharItems.find(x => x.id === id); if (m) { m.status = val; m._itemUpdatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function addMaharItem(e) {
       e.preventDefault();
-      state.maharItems.push({ id: 'mh' + Date.now(), type: document.getElementById('mh-type').value, name: document.getElementById('mh-name').value.trim(), spec: document.getElementById('mh-spec').value.trim(), vendor: document.getElementById('mh-vendor').value.trim(), link: '', budget: Math.max(0, Number(document.getElementById('mh-budget').value) || 0), actual: Math.max(0, Number(document.getElementById('mh-actual').value) || 0), status: document.getElementById('mh-status').value, note: document.getElementById('mh-note').value.trim() });
+      state.maharItems.push({ id: 'mh' + Date.now(), type: document.getElementById('mh-type').value, name: document.getElementById('mh-name').value.trim(), spec: document.getElementById('mh-spec').value.trim(), vendor: document.getElementById('mh-vendor').value.trim(), link: '', budget: Math.max(0, Number(document.getElementById('mh-budget').value) || 0), actual: Math.max(0, Number(document.getElementById('mh-actual').value) || 0), status: document.getElementById('mh-status').value, note: document.getElementById('mh-note').value.trim(), _itemUpdatedAt: Date.now() });
       ui.maharDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6133,6 +6251,7 @@
         state.maharItems[idx].actual = Math.max(0, Number(document.getElementById('ed-mhact').value) || 0);
         state.maharItems[idx].status = document.getElementById('ed-mhstat').value;
         state.maharItems[idx].note = document.getElementById('ed-mhnote').value.trim();
+        state.maharItems[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6154,7 +6273,7 @@
       const act = Math.max(0, Number(document.getElementById('exp-actual').value) || 0);
       const paid = Math.max(0, Number(document.getElementById('exp-paid').value) || 0);
       const catVal = document.getElementById('exp-cat').value;
-      state.expenses.unshift({ id: 'e' + Date.now(), category: catVal, item: document.getElementById('exp-item').value.trim(), est: act, actual: act, paid: paid, dueNote: paid >= act && act > 0 ? 'Lunas' : 'Termin Berikutnya' });
+      state.expenses.unshift({ id: 'e' + Date.now(), category: catVal, item: document.getElementById('exp-item').value.trim(), est: act, actual: act, paid: paid, dueNote: paid >= act && act > 0 ? 'Lunas' : 'Termin Berikutnya', _itemUpdatedAt: Date.now() });
       ui.budgetExpandedCats[catVal] = true;
       ui.budgetDrawerOpen = false;
       saveState(); renderActiveModule();
@@ -6185,12 +6304,14 @@
         state.expenses[idx].actual = act;
         state.expenses[idx].paid = paid;
         state.expenses[idx].dueNote = document.getElementById('ed-edue').value.trim();
+        state.expenses[idx]._itemUpdatedAt = Date.now();
 
         if (state.expenses[idx].vendorId) {
           const v = state.vendors.find(vn => vn.id === state.expenses[idx].vendorId);
           if (v) {
             v.contract = act;
             v.paid = paid;
+            v._itemUpdatedAt = Date.now();
           }
         }
       }
@@ -6210,7 +6331,7 @@
     }
     function addSavingsPocket(e) {
       e.preventDefault();
-      state.savingsPockets.push({ id: 'pk' + Date.now(), name: document.getElementById('pk-name').value.trim(), accountNo: document.getElementById('pk-acc').value.trim(), bank: document.getElementById('pk-acc').value.split('•')[0].trim() || 'Rekening', targetShare: Math.max(0, Number(document.getElementById('pk-target').value) || 0) });
+      state.savingsPockets.push({ id: 'pk' + Date.now(), name: document.getElementById('pk-name').value.trim(), accountNo: document.getElementById('pk-acc').value.trim(), bank: document.getElementById('pk-acc').value.split('•')[0].trim() || 'Rekening', targetShare: Math.max(0, Number(document.getElementById('pk-target').value) || 0), _itemUpdatedAt: Date.now() });
       ui.pocketDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6234,6 +6355,7 @@
         state.savingsPockets[idx].name = document.getElementById('ed-pkname').value.trim();
         state.savingsPockets[idx].accountNo = document.getElementById('ed-pkacc').value.trim();
         state.savingsPockets[idx].targetShare = Math.max(0, Number(document.getElementById('ed-pktgt').value) || 0);
+        state.savingsPockets[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6245,7 +6367,7 @@
 
     function addSavingsLog(e) {
       e.preventDefault();
-      state.savingsLogs.unshift({ id: 'sl' + Date.now(), type: document.getElementById('sv-type').value, who: document.getElementById('sv-who').value, pocketId: document.getElementById('sv-pocket').value, amount: Math.max(0, Number(document.getElementById('sv-amount').value) || 0), date: document.getElementById('sv-date').value, note: document.getElementById('sv-note').value.trim() });
+      state.savingsLogs.unshift({ id: 'sl' + Date.now(), type: document.getElementById('sv-type').value, who: document.getElementById('sv-who').value, pocketId: document.getElementById('sv-pocket').value, amount: Math.max(0, Number(document.getElementById('sv-amount').value) || 0), date: document.getElementById('sv-date').value, note: document.getElementById('sv-note').value.trim(), _itemUpdatedAt: Date.now() });
       ui.savingsDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6277,15 +6399,16 @@
         state.savingsLogs[idx].pocketId = document.getElementById('ed-svpk').value;
         state.savingsLogs[idx].amount = Math.max(0, Number(document.getElementById('ed-svamt').value) || 0);
         state.savingsLogs[idx].note = document.getElementById('ed-svnote').value.trim();
+        state.savingsLogs[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
     function deleteSavingsLog(id) { state.savingsLogs = state.savingsLogs.filter(x => x.id !== id); saveState(); renderActiveModule(); }
 
-    function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; saveState(); renderActiveModule(); } }
+    function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; t._itemUpdatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function addTask(e) {
       e.preventDefault();
-      state.tasks.unshift({ id: 't' + Date.now(), phase: document.getElementById('task-phase').value, title: document.getElementById('task-title').value.trim(), pic: document.getElementById('task-pic').value.trim() || 'Salsa & Rafli', done: false });
+      state.tasks.unshift({ id: 't' + Date.now(), phase: document.getElementById('task-phase').value, title: document.getElementById('task-title').value.trim(), pic: document.getElementById('task-pic').value.trim() || 'Salsa & Rafli', done: false, _itemUpdatedAt: Date.now() });
       ui.timelineDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6309,16 +6432,17 @@
         state.tasks[idx].phase = document.getElementById('ed-tphase').value;
         state.tasks[idx].title = document.getElementById('ed-ttitle').value.trim();
         state.tasks[idx].pic = document.getElementById('ed-tpic').value.trim();
+        state.tasks[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
     function deleteTask(id) { state.tasks = state.tasks.filter(x => x.id !== id); saveState(); renderActiveModule(); }
 
-    function toggleKuaDoc(id) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = d.status === 'Selesai / Terbit' ? 'Belum Diurus' : 'Selesai / Terbit'; saveState(); renderActiveModule(); } }
-    function updateKuaStatus(id, val) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = val; saveState(); renderActiveModule(); } }
+    function toggleKuaDoc(id) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = d.status === 'Selesai / Terbit' ? 'Belum Diurus' : 'Selesai / Terbit'; d._itemUpdatedAt = Date.now(); saveState(); renderActiveModule(); } }
+    function updateKuaStatus(id, val) { const d = state.kuaDocs.find(x => x.id === id); if (d) { d.status = val; d._itemUpdatedAt = Date.now(); saveState(); renderActiveModule(); } }
     function addKuaDoc(e) {
       e.preventDefault();
-      state.kuaDocs.push({ id: 'k' + Date.now(), title: document.getElementById('kua-title').value.trim(), sub: '', party: document.getElementById('kua-party').value, office: document.getElementById('kua-office').value.trim(), target: document.getElementById('kua-target').value.trim(), fee: Math.max(0, Number(document.getElementById('kua-fee').value) || 0), status: 'Belum Diurus' });
+      state.kuaDocs.push({ id: 'k' + Date.now(), title: document.getElementById('kua-title').value.trim(), sub: '', party: document.getElementById('kua-party').value, office: document.getElementById('kua-office').value.trim(), target: document.getElementById('kua-target').value.trim(), fee: Math.max(0, Number(document.getElementById('kua-fee').value) || 0), status: 'Belum Diurus', _itemUpdatedAt: Date.now() });
       ui.kuaDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6327,8 +6451,8 @@
       const kuaCat = getAllCategories().find(c => c.toLowerCase().includes('kua') || c.toLowerCase().includes('administrasi')) || 'KUA & Administrasi';
       if (!state.masterCategories.includes(kuaCat)) state.masterCategories.push(kuaCat);
       const idx = state.expenses.findIndex(e => e.category === kuaCat);
-      if (idx > -1) { state.expenses[idx].actual = totalCost; state.expenses[idx].est = totalCost; }
-      else { state.expenses.push({ id: 'e' + Date.now(), category: kuaCat, item: 'Biaya PNBP KUA & Berkas Nikah', est: totalCost, actual: totalCost, paid: 0, dueNote: 'Saat Rafak KUA' }); }
+      if (idx > -1) { state.expenses[idx].actual = totalCost; state.expenses[idx].est = totalCost; state.expenses[idx]._itemUpdatedAt = Date.now(); }
+      else { state.expenses.push({ id: 'e' + Date.now(), category: kuaCat, item: 'Biaya PNBP KUA & Berkas Nikah', est: totalCost, actual: totalCost, paid: 0, dueNote: 'Saat Rafak KUA', _itemUpdatedAt: Date.now() }); }
       saveState(true);
       showToast('Biaya KUA berhasil disinkronkan ke Budget!');
     }
@@ -6347,7 +6471,8 @@
         contract: Math.max(0, Number(document.getElementById('ven-contract').value) || 0),
         paid: Math.max(0, Number(document.getElementById('ven-paid').value) || 0),
         status: statusVal,
-        notes: document.getElementById('ven-notes').value.trim()
+        notes: document.getElementById('ven-notes').value.trim(),
+        _itemUpdatedAt: Date.now()
       });
       ui.vendorDrawerOpen = false;
       if (statusVal === 'Deal') {
@@ -6359,6 +6484,7 @@
       const v = state.vendors.find(x => x.id === id);
       if (v) {
         v.status = val;
+        v._itemUpdatedAt = Date.now();
         syncVendorToBudgetAutomatic(id, false);
         saveState(true);
         renderActiveModule();
@@ -6395,6 +6521,7 @@
         state.vendors[idx].contract = Math.max(0, Number(document.getElementById('ed-vcon').value) || 0);
         state.vendors[idx].paid = Math.max(0, Number(document.getElementById('ed-vpaid').value) || 0);
         state.vendors[idx].notes = document.getElementById('ed-vnotes').value.trim();
+        state.vendors[idx]._itemUpdatedAt = Date.now();
         syncVendorToBudgetAutomatic(id, true);
       }
       saveState(); closeModal(); renderActiveModule();
@@ -6425,7 +6552,8 @@
         inviteType: document.getElementById('gst-type').value,
         sent: isSent,
         sendStatus: isSent ? 'Sudah Terkirim' : 'Belum Terkirim',
-        rsvp: document.getElementById('gst-rsvp').value
+        rsvp: document.getElementById('gst-rsvp').value,
+        _itemUpdatedAt: Date.now()
       });
       ui.guestDrawerOpen = false;
       saveState(); renderActiveModule();
@@ -6437,6 +6565,7 @@
         if (field === 'sendStatus') {
           g.sent = val === 'Sudah Terkirim';
         }
+        g._itemUpdatedAt = Date.now();
         saveState(); renderActiveModule();
       }
     }
@@ -6470,6 +6599,7 @@
         state.guests[idx].adults = Math.max(0, Number(document.getElementById('ed-gad').value) || 0);
         state.guests[idx].kids = Math.max(0, Number(document.getElementById('ed-gkd').value) || 0);
         state.guests[idx].rsvp = document.getElementById('ed-grsvp').value;
+        state.guests[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6489,7 +6619,7 @@
       const toMin = s => { const [h, m] = s.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
       const fromMin = m => { const norm = ((m % 1440) + 1440) % 1440; return String(Math.floor(norm / 60)).padStart(2, '0') + ':' + String(norm % 60).padStart(2, '0'); };
       const delta = toMin(targetStr) - toMin(state.rundown[0].start);
-      state.rundown.forEach(r => { r.start = fromMin(toMin(r.start) + delta); r.end = fromMin(toMin(r.end) + delta); });
+      state.rundown.forEach(r => { r.start = fromMin(toMin(r.start) + delta); r.end = fromMin(toMin(r.end) + delta); r._itemUpdatedAt = Date.now(); });
       saveState(); renderActiveModule();
     }
     function openAddRundownModal() {
@@ -6506,7 +6636,7 @@
     }
     function saveNewRundown(e) {
       e.preventDefault();
-      state.rundown.push({ id: 'r' + Date.now(), start: document.getElementById('rd-start').value, end: document.getElementById('rd-end').value, title: document.getElementById('rd-title').value.trim(), loc: document.getElementById('rd-loc').value.trim(), pic: document.getElementById('rd-pic').value.trim(), note: document.getElementById('rd-note').value.trim() });
+      state.rundown.push({ id: 'r' + Date.now(), start: document.getElementById('rd-start').value, end: document.getElementById('rd-end').value, title: document.getElementById('rd-title').value.trim(), loc: document.getElementById('rd-loc').value.trim(), pic: document.getElementById('rd-pic').value.trim(), note: document.getElementById('rd-note').value.trim(), _itemUpdatedAt: Date.now() });
       saveState(); closeModal(); renderActiveModule();
     }
     function openEditRundownModal(id) {
@@ -6533,6 +6663,7 @@
         state.rundown[idx].loc = document.getElementById('ed-rloc').value.trim();
         state.rundown[idx].pic = document.getElementById('ed-rpic').value.trim();
         state.rundown[idx].note = document.getElementById('ed-rnote').value.trim();
+        state.rundown[idx]._itemUpdatedAt = Date.now();
       }
       saveState(); closeModal(); renderActiveModule();
     }
@@ -6548,7 +6679,7 @@
 
     function addCommittee(e) {
       e.preventDefault();
-      state.committee.push({ id: 'c' + Date.now(), name: document.getElementById('com-name').value.trim(), role: document.getElementById('com-role').value.trim(), phone: document.getElementById('com-phone').value.trim() });
+      state.committee.push({ id: 'c' + Date.now(), name: document.getElementById('com-name').value.trim(), role: document.getElementById('com-role').value.trim(), phone: document.getElementById('com-phone').value.trim(), _itemUpdatedAt: Date.now() });
       saveState(); renderActiveModule();
     }
     function openEditCommitteeModal(id) {
@@ -6567,7 +6698,7 @@
     function saveEditCommittee(e, id) {
       e.preventDefault();
       const idx = state.committee.findIndex(x => x.id === id);
-      if (idx > -1) { state.committee[idx].name = document.getElementById('ed-cname').value.trim(); state.committee[idx].role = document.getElementById('ed-crole').value.trim(); state.committee[idx].phone = document.getElementById('ed-cphone').value.trim(); }
+      if (idx > -1) { state.committee[idx].name = document.getElementById('ed-cname').value.trim(); state.committee[idx].role = document.getElementById('ed-crole').value.trim(); state.committee[idx].phone = document.getElementById('ed-cphone').value.trim(); state.committee[idx]._itemUpdatedAt = Date.now(); }
       saveState(); closeModal(); renderActiveModule();
     }
     function deleteCommittee(id) { state.committee = state.committee.filter(x => x.id !== id); saveState(); renderActiveModule(); }
@@ -6672,7 +6803,7 @@
     }
 
     function initApp() {
-      // v66: Do NOT bump _updatedAt or push to Firebase during startup UI initialization
+      // v67: Do NOT bump _updatedAt or push to Firebase during startup UI initialization
       setTheme(state.theme || 'olive', false);
       setLang(state.lang || 'id', false);
       updateCountdownDOM();
@@ -6694,7 +6825,7 @@
       setInterval(updateCountdownDOM, 1000);
     });
 
-    // v66: Auto-pull latest remote state whenever user returns to app, focuses window, or reconnects
+    // v67: Auto-pull latest remote state whenever user returns to app, focuses window, or reconnects
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         triggerAutoSyncPull();
