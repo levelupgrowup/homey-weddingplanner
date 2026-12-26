@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v67 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner v68 by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -350,7 +350,7 @@
                 <div class="text-[11px] font-medium mt-0.5" style="color: var(--text-sec);">@yourhomey_</div>
               </div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">v67</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold" style="background: var(--accent-soft); color: var(--accent);">Planner</span>
           </div>
 
           <!-- Couple Profile Card -->
@@ -414,7 +414,7 @@
 
         <!-- Subtle Brand Footer -->
         <footer class="pt-4 pb-2 text-center text-[11px]" style="color: var(--text-muted);">
-          Homey — All-in-One Wedding Planner v67 • by <span class="font-semibold">@yourhomey_</span>
+          Homey — All-in-One Wedding Planner v68 • by <span class="font-semibold">@yourhomey_</span>
         </footer>
       </div>
     </main>
@@ -475,9 +475,10 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v67_data';
-    const SYNC_META_KEY = 'homey_planner_v67_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v68_data';
+    const SYNC_META_KEY = 'homey_planner_v68_sync_meta';
     const LEGACY_KEYS = [
+      'homey_planner_v67_data',
       'homey_planner_v66_data',
       'homey_planner_v65_data',
       'homey_planner_v64_data',
@@ -487,6 +488,7 @@
       'homey_planner_v60_data'
     ];
     const LEGACY_SYNC_KEYS = [
+      'homey_planner_v67_sync_meta',
       'homey_planner_v66_sync_meta',
       'homey_planner_v65_sync_meta',
       'homey_planner_v64_sync_meta',
@@ -538,7 +540,7 @@
     }
 
     /* ===================================================================== */
-    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v67)         */
+    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v68)         */
     /* ===================================================================== */
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -868,7 +870,7 @@
     ];
 
     /* ===================================================================== */
-    /* COUPLE SYNC ENGINE v67 (ANTI-STALE-OVERWRITE PROTECTION)              */
+    /* COUPLE SYNC ENGINE v68 (ANTI-STALE-OVERWRITE PROTECTION)              */
     /* ===================================================================== */
     const DEVICE_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
     let syncMeta = loadSyncMeta();
