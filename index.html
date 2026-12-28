@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./homey-icon.png" />
   <link rel="apple-touch-icon" href="./homey-icon.png" />
-  <title>Homey — All-in-One Wedding Planner v68 by @yourhomey_</title>
+  <title>Homey — All-in-One Wedding Planner by @yourhomey_</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -356,12 +356,12 @@
           <!-- Couple Profile Card -->
           <div onclick="switchModule('settings')" class="p-3 rounded-2xl subtle-surface flex items-center gap-2.5 cursor-pointer hover:border-[var(--accent)] transition">
             <div class="flex items-center shrink-0">
-              <div id="sb-avatar-bride" class="w-8 h-8 lg:w-9 lg:h-9 rounded-full btn-accent font-bold text-xs flex items-center justify-center overflow-hidden border-2 border-white shadow-2xs">S</div>
-              <div id="sb-avatar-groom" class="-ml-2.5 w-8 h-8 lg:w-9 lg:h-9 rounded-full font-bold text-xs flex items-center justify-center overflow-hidden border-2 border-white shadow-2xs" style="background: var(--accent-soft); color: var(--accent);">R</div>
+              <div id="sb-avatar-bride" class="w-8 h-8 lg:w-9 lg:h-9 rounded-full btn-accent font-bold text-xs flex items-center justify-center overflow-hidden border-2 border-white shadow-2xs">W</div>
+              <div id="sb-avatar-groom" class="-ml-2.5 w-8 h-8 lg:w-9 lg:h-9 rounded-full font-bold text-xs flex items-center justify-center overflow-hidden border-2 border-white shadow-2xs" style="background: var(--accent-soft); color: var(--accent);">P</div>
             </div>
             <div class="min-w-0 flex-1">
-              <div id="sb-couple-names" class="text-xs font-extrabold truncate">Salsa &amp; Rafli</div>
-              <div id="sb-date-venue" class="text-[10px] truncate mt-0.5" style="color: var(--text-sec);">26 Mar 2027 • Jakarta S...</div>
+              <div id="sb-couple-names" class="text-xs font-extrabold truncate">Wanita &amp; Pria</div>
+              <div id="sb-date-venue" class="text-[10px] truncate mt-0.5" style="color: var(--text-sec);">Atur Tanggal • Kota</div>
               <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: var(--accent-soft); color: var(--accent);" data-i18n="edit_profile_badge">Edit Profil &amp; Foto</span>
             </div>
           </div>
@@ -388,7 +388,7 @@
           </div>
           <div class="min-w-0 flex-1">
             <h1 id="top-page-title" class="font-serif-ed text-[17px] sm:text-2xl lg:text-3xl font-bold leading-snug truncate">Dashboard</h1>
-            <p id="top-page-sub" class="text-[10px] sm:text-xs mt-0.5 truncate" style="color: var(--text-sec);">Salsabila Putri &amp; Rafli Pratama • Glasshouse Botanical</p>
+            <p id="top-page-sub" class="text-[10px] sm:text-xs mt-0.5 truncate" style="color: var(--text-sec);">Calon Pengantin Wanita &amp; Calon Pengantin Pria • Lokasi Acara</p>
           </div>
         </div>
 
@@ -414,7 +414,7 @@
 
         <!-- Subtle Brand Footer -->
         <footer class="pt-4 pb-2 text-center text-[11px]" style="color: var(--text-muted);">
-          Homey — All-in-One Wedding Planner v68 • by <span class="font-semibold">@yourhomey_</span>
+          Homey — All-in-One Wedding Planner • by <span class="font-semibold">@yourhomey_</span>
         </footer>
       </div>
     </main>
@@ -475,9 +475,13 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v68_data';
-    const SYNC_META_KEY = 'homey_planner_v68_sync_meta';
+    const STORAGE_KEY = 'homey_planner_v71_data';
+    const SYNC_META_KEY = 'homey_planner_v71_sync_meta';
+    const RESET_FLAG_KEY = 'homey_planner_v71_has_reset';
     const LEGACY_KEYS = [
+      'homey_planner_v70_data',
+      'homey_planner_v69_data',
+      'homey_planner_v68_data',
       'homey_planner_v67_data',
       'homey_planner_v66_data',
       'homey_planner_v65_data',
@@ -488,6 +492,9 @@
       'homey_planner_v60_data'
     ];
     const LEGACY_SYNC_KEYS = [
+      'homey_planner_v70_sync_meta',
+      'homey_planner_v69_sync_meta',
+      'homey_planner_v68_sync_meta',
       'homey_planner_v67_sync_meta',
       'homey_planner_v66_sync_meta',
       'homey_planner_v65_sync_meta',
@@ -540,7 +547,7 @@
     }
 
     /* ===================================================================== */
-    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE v68)         */
+    /* CURRENCY CONFIG & EXCHANGE RATES (AUTO CONVERSION ENGINE)             */
     /* ===================================================================== */
     const CURRENCY_CONFIG = {
       IDR: { code: 'IDR', symbol: 'Rp', locale: 'id-ID', label: 'IDR (Rp)' },
@@ -870,7 +877,7 @@
     ];
 
     /* ===================================================================== */
-    /* COUPLE SYNC ENGINE v68 (ANTI-STALE-OVERWRITE PROTECTION)              */
+    /* COUPLE SYNC ENGINE (ANTI-STALE-OVERWRITE PROTECTION)                  */
     /* ===================================================================== */
     const DEVICE_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
     let syncMeta = loadSyncMeta();
@@ -945,8 +952,8 @@
     }
 
     function generateReadableRoomCode() {
-      const b = (state.profile.brideNick || 'BRID').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'SALSA';
-      const g = (state.profile.groomNick || 'GROOM').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'RAFLI';
+      const b = (state.profile.brideNick || 'WANITA').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'WANITA';
+      const g = (state.profile.groomNick || 'PRIA').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'PRIA';
       const num = Math.floor(100 + Math.random() * 900);
       return `${b}-${g}-${num}`;
     }
@@ -1170,13 +1177,13 @@
         const incFlag = remoteData.includeSeserahanMaharInBudget !== undefined
           ? Boolean(remoteData.includeSeserahanMaharInBudget)
           : def.includeSeserahanMaharInBudget;
-        const tBdg = Number(remoteData.targetBudget) || def.targetBudget;
-        const pGuests = remoteData.plannedGuestCount !== undefined ? Number(remoteData.plannedGuestCount) : def.plannedGuestCount;
+        const tBdg = Number(remoteData.targetBudget) || 0;
+        const pGuests = remoteData.plannedGuestCount !== undefined ? Number(remoteData.plannedGuestCount) : 0;
         const currentTab = state.activeModule;
 
         const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-          remoteData.expenses || def.expenses,
-          remoteData.vendors || def.vendors
+          remoteData.expenses || [],
+          remoteData.vendors || []
         );
 
         state = {
@@ -1184,7 +1191,10 @@
           ...remoteData,
           expenses: normExp,
           vendors: normVen,
-          guests: normalizeGuestsList(remoteData.guests || def.guests),
+          guests: normalizeGuestsList(remoteData.guests || []),
+          savingsLogs: Array.isArray(remoteData.savingsLogs) ? remoteData.savingsLogs : [],
+          maharItems: Array.isArray(remoteData.maharItems) ? remoteData.maharItems : [],
+          committee: Array.isArray(remoteData.committee) ? remoteData.committee : [],
           activeModule: currentTab || remoteData.activeModule || 'dashboard',
           currency: CURRENCY_CONFIG[remoteData.currency] ? remoteData.currency : (state.currency || 'IDR'),
           targetBudget: tBdg,
@@ -1200,8 +1210,8 @@
           },
           seserahan: normSes,
           customPalettes: Array.isArray(remoteData.customPalettes) && remoteData.customPalettes.length ? remoteData.customPalettes : def.customPalettes,
-          moodboardThemeNote: remoteData.moodboardThemeNote || def.moodboardThemeNote,
-          dresscodeCards: Array.isArray(remoteData.dresscodeCards) ? remoteData.dresscodeCards : migrateMoodboardCards(remoteData.dresscodeCards),
+          moodboardThemeNote: remoteData.moodboardThemeNote !== undefined ? remoteData.moodboardThemeNote : def.moodboardThemeNote,
+          dresscodeCards: Array.isArray(remoteData.dresscodeCards) ? remoteData.dresscodeCards : [],
           profile: { ...def.profile, ...(remoteData.profile || {}) },
           masterCategories: mergedCats
         };
@@ -1431,7 +1441,7 @@
                 Sudah dapat kode dari pasangan? Masukkan kodenya di bawah untuk menyamakan data:
               </p>
               <div class="flex gap-2">
-                <input id="join-room-code-inp" required placeholder="Contoh: SALSA-RAFLI-749" class="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider num-clean" />
+                <input id="join-room-code-inp" required placeholder="Contoh: RINA-BUDI-749" class="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider num-clean" />
                 <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-bold btn-accent shrink-0">Gabung</button>
               </div>
             </form>
@@ -1599,7 +1609,104 @@
       ];
     }
 
+    function getDefaultTasksTemplate() {
+      return [
+        { id: 't1', phase: 'H-12 Bulan', title: 'Tentukan tanggal pernikahan & konsep acara bersama keluarga', pic: 'Calon Pengantin', done: false },
+        { id: 't2', phase: 'H-12 Bulan', title: 'Susun estimasi jumlah tamu & target anggaran utama', pic: 'Calon Pengantin', done: false },
+        { id: 't3', phase: 'H-9 Bulan', title: 'Survei & booking venue akad + resepsi', pic: 'Calon Pengantin', done: false },
+        { id: 't4', phase: 'H-9 Bulan', title: 'Lock vendor Catering utama & jadwal test food', pic: 'Calon Pengantin & Keluarga', done: false },
+        { id: 't5', phase: 'H-6 Bulan', title: 'Booking MUA, busana akad & resepsi + dokumentasi', pic: 'Calon Pengantin', done: false },
+        { id: 't6', phase: 'H-6 Bulan', title: 'Booking vendor Dekorasi pelaminan & Wedding Organizer', pic: 'Calon Pengantin', done: false },
+        { id: 't7', phase: 'H-4 Bulan', title: 'Pesan cincin kawin, sampel souvenir & cicil barang seserahan', pic: 'Calon Pengantin', done: false },
+        { id: 't8', phase: 'H-3 Bulan', title: 'Urus surat pengantar RT/RW & Kelurahan (N1–N4)', pic: 'Calon Pengantin', done: false },
+        { id: 't9', phase: 'H-2 Bulan', title: 'Daftar nikah di SIMKAH Web & pemeriksaan kesehatan Puskesmas', pic: 'Calon Pengantin', done: false },
+        { id: 't10', phase: 'H-1 Bulan', title: 'Rapat koordinasi panitia keluarga & sebar undangan', pic: 'Panitia & WO', done: false },
+        { id: 't11', phase: 'H-2 Minggu', title: 'Technical Meeting vendor di venue & fitting final busana', pic: 'WO & Pengantin', done: false },
+        { id: 't12', phase: 'H-1 Minggu', title: 'Konfirmasi final porsi katering (RSVP) & cek stok souvenir', pic: 'Calon Pengantin', done: false },
+        { id: 't13', phase: 'H-1 Hari', title: 'Loading dekorasi, gladi resik & istirahat cukup', pic: 'WO & Panitia', done: false },
+        { id: 't14', phase: 'Hari H', title: 'Prosesi Akad Nikah, Resepsi & Serah Terima Buku Nikah', pic: 'Semua Tim', done: false }
+      ];
+    }
+
+    function getDefaultKuaDocsTemplate() {
+      return [
+        { id: 'k1', title: 'Surat Pengantar Nikah RT/RW & Kelurahan (Model N1, N2, N4)', sub: 'Asli & fotokopi legalisir 2 rangkap', party: 'Calon Pria', office: 'RT/RW & Kelurahan', target: 'H-2 Bulan', fee: 0, status: 'Belum Diurus' },
+        { id: 'k2', title: 'Surat Pengantar Nikah RT/RW & Kelurahan (Model N1, N2, N4)', sub: 'Disertai surat persetujuan calon pengantin (N3)', party: 'Calon Wanita', office: 'RT/RW & Kelurahan', target: 'H-2 Bulan', fee: 0, status: 'Belum Diurus' },
+        { id: 'k3', title: 'Fotokopi KTP, KK, Akta Kelahiran & Ijazah Terakhir', sub: 'Masing-masing 3 rangkap + KTP Wali & 2 Saksi', party: 'Calon Pria', office: 'Disdukcapil / KUA', target: 'H-2 Bulan', fee: 0, status: 'Belum Diurus' },
+        { id: 'k4', title: 'Surat Rekomendasi Numpang Nikah (Beda Kecamatan)', sub: 'Diurus di KUA asal KTP sebelum ke KUA lokasi akad', party: 'Calon Pria', office: 'KUA Domisili Asal', target: 'H-6 Minggu', fee: 0, status: 'Belum Diurus' },
+        { id: 'k5', title: 'Cek Kesehatan Pranikah, Suntik TT & Sertifikat Elsimil', sub: 'Surat sehat Puskesmas & sertifikat PDF Elsimil BKKBN', party: 'Calon Wanita', office: 'Puskesmas & BKKBN', target: 'H-1 Bulan', fee: 0, status: 'Belum Diurus' },
+        { id: 'k6', title: 'Pas Foto Latar Biru 2x3 (5 lbr) & 4x6 (5 lbr)', sub: 'Pakaian rapi/berkerah untuk Buku Nikah & arsip KUA', party: 'Bersama / KUA', office: 'Studio Foto', target: 'H-1 Bulan', fee: 0, status: 'Belum Diurus' },
+        { id: 'k7', title: 'Pendaftaran Online SIMKAH Web & Bukti Bayar PNBP', sub: 'Daftar maksimal H-10 hari kerja sebelum akad', party: 'Bersama / KUA', office: 'Portal SIMKAH Kemenag', target: 'H-3 Minggu', fee: 0, status: 'Belum Diurus' },
+        { id: 'k8', title: 'Pemeriksaan Berkas (Rafak) & Bimbingan Perkawinan (Bimwin)', sub: 'Hadir bersama wali nikah sesuai jadwal KUA', party: 'Bersama / KUA', office: 'KUA Lokasi Akad', target: 'H-2 Minggu', fee: 0, status: 'Belum Diurus' },
+        { id: 'k9', title: 'Materai Rp 10.000 (3 lbr) & Map Berkas Fisik', sub: 'Untuk surat pernyataan belum menikah & dokumen akad', party: 'Bersama / KUA', office: 'KUA Lokasi Akad', target: 'H-2 Minggu', fee: 0, status: 'Belum Diurus' }
+      ];
+    }
+
     function getDefaultState() {
+      const zeroCatBudgets = {};
+      DEFAULT_MASTER_CATEGORIES.forEach(c => { zeroCatBudgets[c] = 0; });
+
+      return {
+        theme: 'olive',
+        lang: 'id',
+        currency: 'IDR',
+        activeModule: 'dashboard',
+        includeSeserahanMaharInBudget: true,
+        profile: {
+          brideName: 'Calon Pengantin Wanita',
+          brideNick: 'Wanita',
+          groomName: 'Calon Pengantin Pria',
+          groomNick: 'Pria',
+          weddingDate: '2027-06-15',
+          weddingTime: '07:00',
+          venueShort: 'Lokasi Acara',
+          venueCity: 'Kota',
+          heroPhoto: DEFAULT_HERO_PHOTO,
+          bridePhoto: '',
+          groomPhoto: ''
+        },
+        masterCategories: [...DEFAULT_MASTER_CATEGORIES],
+        targetBudget: 0,
+        plannedGuestCount: 0,
+        categoryBudgets: zeroCatBudgets,
+        expenses: [],
+        savingsGoal: 0,
+        savingsPockets: [
+          { id: 'pk_default', name: 'Tabungan Bersama Utama', accountNo: '-', bank: 'Tabungan', targetShare: 0 }
+        ],
+        savingsLogs: [],
+        timelineFilterPhase: 'ALL',
+        timelineFilterStatus: 'ALL',
+        tasks: getDefaultTasksTemplate(),
+        kuaVenueType: 'outside',
+        kuaDocs: getDefaultKuaDocsTemplate(),
+        vendors: [],
+        souvenirBufferPct: 0,
+        souvenirOrderedQty: 0,
+        guests: [],
+        seserahanPlafon: {
+          wanita: 0,
+          pria: 0
+        },
+        seserahanCatBudgets: {
+          wanita: {},
+          pria: {}
+        },
+        seserahan: [],
+        maharLafadz: '',
+        maharFrameNote: '',
+        maharItems: [],
+        activePaletteId: 'sage_gold',
+        customPalettes: JSON.parse(JSON.stringify(PALETTES)),
+        moodboardThemeNote: '',
+        dresscodeCards: [],
+        activePresetId: 'pagi_07',
+        rundown: JSON.parse(JSON.stringify(RUNDOWN_PRESETS[0].items)),
+        committee: []
+      };
+    }
+
+    function getDemoState() {
       const defaultWanitaBudget = 20000000;
       const defaultPriaBudget = 10000000;
       const wanitaCats = ['Perlengkapan Ibadah', 'Perhiasan', 'Pakaian', 'Skincare', 'MakeUp', 'Alat Mandi', 'Aksesoris'];
@@ -1814,27 +1921,13 @@
     }
 
     function migrateMoodboardCards(rawCards) {
-      const defCards = getDefaultMoodboardCards();
-      if (!Array.isArray(rawCards) || !rawCards.length) return defCards;
-      const inferredCategoryById = {
-        dc_venue: 'Venue & Pelaminan',
-        dc_dekor: 'Dekorasi & Bunga',
-        dc1: 'Busana & Attire',
-        dc2: 'Busana & Attire',
-        dc3: 'Busana & Attire',
-        dc4: 'Dekorasi & Bunga',
-        dc_mua: 'MUA & Hair/Hijab',
-        dc_souv: 'Undangan & Souvenir'
-      };
-      const normalized = rawCards.map(c => ({
+      if (!Array.isArray(rawCards)) return [];
+      return rawCards.map(c => ({
         ...c,
-        category: c.category || inferredCategoryById[c.id] || 'Busana & Attire',
+        category: c.category || 'Busana & Attire',
         bullets: Array.isArray(c.bullets) ? c.bullets : [],
         photos: Array.isArray(c.photos) ? c.photos : []
       }));
-      const existingIds = new Set(normalized.map(c => c.id));
-      const newDefaults = defCards.filter(d => !existingIds.has(d.id) && (d.id === 'dc_venue' || d.id === 'dc_mua' || d.id === 'dc_souv'));
-      return [...newDefaults.filter(d => d.id === 'dc_venue'), ...normalized, ...newDefaults.filter(d => d.id !== 'dc_venue')];
     }
 
     function normalizeLegacyVendorsAndExpenses(rawExpenses, rawVendors) {
@@ -1891,7 +1984,9 @@
     function loadState() {
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
+        const hasResetFlag = localStorage.getItem(RESET_FLAG_KEY) === '1';
+
+        if (!raw && !hasResetFlag) {
           for (const legacy of LEGACY_KEYS) {
             const found = localStorage.getItem(legacy);
             if (found) { raw = found; break; }
@@ -1912,11 +2007,11 @@
                 price: singlePrice
               };
             })
-          : def.seserahan;
+          : [];
         const budgetMerged = { ...def.seserahanPlafon, ...(parsed.seserahanPlafon || {}) };
         const catBudgetsMerged = {
-          wanita: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.wanita) ? parsed.seserahanCatBudgets.wanita : def.seserahanCatBudgets.wanita,
-          pria: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.pria) ? parsed.seserahanCatBudgets.pria : def.seserahanCatBudgets.pria
+          wanita: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.wanita) ? parsed.seserahanCatBudgets.wanita : {},
+          pria: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.pria) ? parsed.seserahanCatBudgets.pria : {}
         };
         const mergedCats = Array.isArray(parsed.masterCategories) && parsed.masterCategories.length
           ? Array.from(new Set([...parsed.masterCategories, 'Seserahan', 'Mahar']))
@@ -1925,14 +2020,14 @@
           ? Boolean(parsed.includeSeserahanMaharInBudget)
           : def.includeSeserahanMaharInBudget;
         const tBdg = Number(parsed.targetBudget) || 0;
-        const pGuests = parsed.plannedGuestCount !== undefined ? Number(parsed.plannedGuestCount) : def.plannedGuestCount;
+        const pGuests = parsed.plannedGuestCount !== undefined ? Number(parsed.plannedGuestCount) : 0;
         const mainCatBudgets = (parsed.categoryBudgets && typeof parsed.categoryBudgets === 'object' && Object.keys(parsed.categoryBudgets).length > 0)
           ? parsed.categoryBudgets
           : computeSmartWeddingBudgetSplit(tBdg, pGuests, mergedCats, incFlag);
 
         const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-          parsed.expenses || def.expenses,
-          parsed.vendors || def.vendors
+          parsed.expenses || [],
+          parsed.vendors || []
         );
 
         return {
@@ -1940,7 +2035,10 @@
           ...parsed,
           expenses: normExp,
           vendors: normVen,
-          guests: normalizeGuestsList(parsed.guests || def.guests),
+          guests: normalizeGuestsList(parsed.guests || []),
+          savingsLogs: Array.isArray(parsed.savingsLogs) ? parsed.savingsLogs : [],
+          maharItems: Array.isArray(parsed.maharItems) ? parsed.maharItems : [],
+          committee: Array.isArray(parsed.committee) ? parsed.committee : [],
           currency: CURRENCY_CONFIG[parsed.currency] ? parsed.currency : 'IDR',
           targetBudget: tBdg,
           plannedGuestCount: pGuests,
@@ -1951,11 +2049,11 @@
           seserahan: normSes,
           customPalettes: Array.isArray(parsed.customPalettes) && parsed.customPalettes.length ? parsed.customPalettes : def.customPalettes,
           moodboardThemeNote: parsed.moodboardThemeNote !== undefined ? parsed.moodboardThemeNote : def.moodboardThemeNote,
-          dresscodeCards: Array.isArray(parsed.dresscodeCards) ? parsed.dresscodeCards : migrateMoodboardCards(parsed.dresscodeCards),
+          dresscodeCards: Array.isArray(parsed.dresscodeCards) ? migrateMoodboardCards(parsed.dresscodeCards) : [],
           profile: { ...def.profile, ...(parsed.profile || {}) },
           masterCategories: mergedCats,
-          souvenirBufferPct: parsed.souvenirBufferPct !== undefined ? Number(parsed.souvenirBufferPct) : def.souvenirBufferPct,
-          souvenirOrderedQty: parsed.souvenirOrderedQty !== undefined ? Number(parsed.souvenirOrderedQty) : def.souvenirOrderedQty
+          souvenirBufferPct: parsed.souvenirBufferPct !== undefined ? Number(parsed.souvenirBufferPct) : 0,
+          souvenirOrderedQty: parsed.souvenirOrderedQty !== undefined ? Number(parsed.souvenirOrderedQty) : 0
         };
       } catch (e) {
         return getDefaultState();
@@ -2192,13 +2290,13 @@
         else totalIn += amt;
 
         const w = (log.who || '').toLowerCase();
-        if (w.includes('pria') || w.includes(state.profile.groomNick.toLowerCase())) priaNet += signed;
-        else if (w.includes('wanita') || w.includes(state.profile.brideNick.toLowerCase())) wanitaNet += signed;
+        if (w.includes('pria') || w.includes((state.profile.groomNick || '').toLowerCase())) priaNet += signed;
+        else if (w.includes('wanita') || w.includes((state.profile.brideNick || '').toLowerCase())) wanitaNet += signed;
         else bersamaNet += signed;
       });
       const currentBalance = Math.max(0, totalIn - totalOut);
-      const goal = Math.max(1, Number(state.savingsGoal) || 120000000);
-      const pct = Math.min(100, Math.round((currentBalance / goal) * 100));
+      const goal = Math.max(0, Number(state.savingsGoal) || 0);
+      const pct = goal > 0 ? Math.min(100, Math.round((currentBalance / goal) * 100)) : 0;
       const shortfall = Math.max(0, goal - currentBalance);
       const targetDate = new Date(state.profile.weddingDate + 'T07:00:00');
       const monthsLeft = Math.max(1, Math.ceil((targetDate - new Date()) / (1000 * 60 * 60 * 24 * 30.4)));
@@ -2370,8 +2468,8 @@
 
       const sbBride = document.getElementById('sb-avatar-bride');
       const sbGroom = document.getElementById('sb-avatar-groom');
-      sbBride.innerHTML = p.bridePhoto ? `<img src="${p.bridePhoto}" class="w-full h-full object-cover" />` : esc((p.brideNick || 'S')[0].toUpperCase());
-      sbGroom.innerHTML = p.groomPhoto ? `<img src="${p.groomPhoto}" class="w-full h-full object-cover" />` : esc((p.groomNick || 'R')[0].toUpperCase());
+      sbBride.innerHTML = p.bridePhoto ? `<img src="${p.bridePhoto}" class="w-full h-full object-cover" />` : esc((p.brideNick || 'W')[0].toUpperCase());
+      sbGroom.innerHTML = p.groomPhoto ? `<img src="${p.groomPhoto}" class="w-full h-full object-cover" />` : esc((p.groomNick || 'P')[0].toUpperCase());
 
       const curMod = MODULES.find(m => m.id === state.activeModule) || MODULES[0];
       document.getElementById('top-page-title').textContent = dict[curMod.key];
@@ -3433,7 +3531,7 @@
           ${ui.vendorDrawerOpen ? `
             <form onsubmit="addVendor(event)" class="p-4 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Kategori</label><select id="ven-cat" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
-              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Vendor</label><input id="ven-name" required placeholder="Contoh: Plataran Menteng / Puspita Sawargi" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama Vendor</label><input id="ven-name" required placeholder="Contoh: Nama Catering / Gedung" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
               <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Status Pilihan</label><select id="ven-status" class="w-full px-3 py-2 rounded-xl text-xs font-bold"><option value="Survey">Survey / Opsi Kandidat</option><option value="Deal">Deal / Dipilih</option><option value="Batal">Batal</option></select></div>
               <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Rating Vendor</label><select id="ven-rating" class="w-full px-3 py-2 rounded-xl text-xs font-bold"><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select></div>
               <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Nama PIC &amp; WhatsApp</label><div class="flex gap-1.5"><input id="ven-pic" placeholder="PIC" class="w-1/2 px-2.5 py-2 rounded-xl text-xs" /><input id="ven-phone" placeholder="62812..." class="w-1/2 px-2.5 py-2 rounded-xl text-xs num-clean" /></div></div>
@@ -3559,7 +3657,7 @@
     function saveSeserahanTotalModal(e, party) {
       e.preventDefault();
       const val = Math.max(0, Number(document.getElementById('inp-ses-total-bdg').value) || 0);
-      if (!state.seserahanPlafon) state.seserahanPlafon = { wanita: 20000000, pria: 10000000 };
+      if (!state.seserahanPlafon) state.seserahanPlafon = { wanita: 0, pria: 0 };
       state.seserahanPlafon[party] = val;
       saveState();
       closeModal();
@@ -3978,7 +4076,7 @@
                   </div>
                 ` : ''}
               </div>`;
-          }).join('') : `<div class="card-surface rounded-2xl p-8 text-center text-xs" style="color: var(--text-muted);">Belum ada item seserahan pada pihak ini yang sesuai filter.</div>`}
+          }).join('') : `<div class="card-surface rounded-2xl p-8 text-center text-xs" style="color: var(--text-muted);">Belum ada item seserahan pada pihak ini. Klik <strong>+ Tambah Barang</strong> di atas untuk mulai mengisi.</div>`}
         </div>
       `;
     }
@@ -4446,7 +4544,7 @@
                 }).join('') : `
                   <tr>
                     <td colspan="6" class="py-8 text-center text-xs" style="color: var(--text-muted);">
-                      Tidak ada daftar tamu yang sesuai filter saat ini.
+                      Belum ada daftar tamu. Klik <strong>+ Tambah Tamu</strong> di atas untuk mulai mengisi.
                     </td>
                   </tr>
                 `}
@@ -4657,8 +4755,8 @@
 
       const filteredLogs = state.savingsLogs.filter(log => {
         if (ui.savingsFilter === 'ALL') return true;
-        if (ui.savingsFilter === 'PRIA') return (log.who || '').toLowerCase().includes('pria') || (log.who || '').toLowerCase().includes(state.profile.groomNick.toLowerCase());
-        if (ui.savingsFilter === 'WANITA') return (log.who || '').toLowerCase().includes('wanita') || (log.who || '').toLowerCase().includes(state.profile.brideNick.toLowerCase());
+        if (ui.savingsFilter === 'PRIA') return (log.who || '').toLowerCase().includes('pria') || (log.who || '').toLowerCase().includes((state.profile.groomNick || '').toLowerCase());
+        if (ui.savingsFilter === 'WANITA') return (log.who || '').toLowerCase().includes('wanita') || (log.who || '').toLowerCase().includes((state.profile.brideNick || '').toLowerCase());
         return log.pocketId === ui.savingsFilter;
       });
 
@@ -4796,7 +4894,7 @@
 
         <div class="card-surface rounded-2xl overflow-hidden">
           <button onclick="ui.savingsDrawerOpen = !ui.savingsDrawerOpen; renderActiveModule();" class="w-full px-5 py-3.5 flex items-center justify-between text-left">
-            <div class="flex items-center gap-2.5"><span class="w-7 h-7 rounded-full btn-accent flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></span><div><div class="text-xs sm:text-sm font-bold">Catat Setoran atau Penarikan Tabungan</div><div class="text-[11px]" style="color: var(--text-sec);">Tambahkan setoran bulanan Rafli/Salsa atau penarikan untuk pembayaran DP vendor</div></div></div>
+            <div class="flex items-center gap-2.5"><span class="w-7 h-7 rounded-full btn-accent flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></span><div><div class="text-xs sm:text-sm font-bold">Catat Setoran atau Penarikan Tabungan</div><div class="text-[11px]" style="color: var(--text-sec);">Tambahkan setoran bulanan atau penarikan untuk pembayaran DP vendor</div></div></div>
             <span class="px-3 py-1 rounded-full text-xs font-bold pill-3d">${ui.savingsDrawerOpen ? 'Tutup ▲' : '+ Catat Transaksi ▼'}</span>
           </button>
           ${ui.savingsDrawerOpen ? `
@@ -4926,7 +5024,7 @@
             <form onsubmit="addTask(event)" class="p-4 border-t border-[var(--border)] subtle-surface grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Fase Waktu</label><select id="task-phase" class="w-full px-3 py-2 rounded-xl text-xs font-semibold">${TIMELINE_PHASES.map(ph => `<option value="${ph}">${ph}</option>`).join('')}</select></div>
               <div class="sm:col-span-2 min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">Judul Tugas</label><input id="task-title" required placeholder="Contoh: Fitting final kebaya & beskap" class="w-full px-3 py-2 rounded-xl text-xs" /></div>
-              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">PIC</label><div class="flex gap-2"><input id="task-pic" value="Salsa & Rafli" class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
+              <div class="min-w-0"><label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-sec);">PIC</label><div class="flex gap-2"><input id="task-pic" value="Calon Pengantin" class="w-full px-3 py-2 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-accent shrink-0">Simpan</button></div></div>
             </form>
           ` : ''}
         </div>
@@ -5249,13 +5347,13 @@
               <div class="space-y-3">
                 <div class="grid grid-cols-2 gap-3">
                   <div class="p-3.5 rounded-2xl subtle-surface flex flex-col items-center text-center gap-2">
-                    <div class="w-14 h-14 rounded-full btn-accent font-bold text-base flex items-center justify-center overflow-hidden border-2 border-white shadow-xs">${p.bridePhoto ? `<img src="${p.bridePhoto}" class="w-full h-full object-cover" />` : esc((p.brideNick || 'S')[0].toUpperCase())}</div>
+                    <div class="w-14 h-14 rounded-full btn-accent font-bold text-base flex items-center justify-center overflow-hidden border-2 border-white shadow-xs">${p.bridePhoto ? `<img src="${p.bridePhoto}" class="w-full h-full object-cover" />` : esc((p.brideNick || 'W')[0].toUpperCase())}</div>
                     <div class="text-xs font-bold truncate max-w-full">Foto ${esc(p.brideNick)}</div>
                     <label class="px-3 py-1.5 rounded-full text-[11px] font-bold pill-3d cursor-pointer">Ganti Foto<input type="file" accept="image/*" onchange="uploadAvatarPhoto(event, 'bridePhoto')" class="hidden" /></label>
                   </div>
 
                   <div class="p-3.5 rounded-2xl subtle-surface flex flex-col items-center text-center gap-2">
-                    <div class="w-14 h-14 rounded-full font-bold text-base flex items-center justify-center overflow-hidden border-2 border-white shadow-xs" style="background: var(--accent-soft); color: var(--accent);">${p.groomPhoto ? `<img src="${p.groomPhoto}" class="w-full h-full object-cover" />` : esc((p.groomNick || 'R')[0].toUpperCase())}</div>
+                    <div class="w-14 h-14 rounded-full font-bold text-base flex items-center justify-center overflow-hidden border-2 border-white shadow-xs" style="background: var(--accent-soft); color: var(--accent);">${p.groomPhoto ? `<img src="${p.groomPhoto}" class="w-full h-full object-cover" />` : esc((p.groomNick || 'P')[0].toUpperCase())}</div>
                     <div class="text-xs font-bold truncate max-w-full">Foto ${esc(p.groomNick)}</div>
                     <label class="px-3 py-1.5 rounded-full text-[11px] font-bold pill-3d cursor-pointer">Ganti Foto<input type="file" accept="image/*" onchange="uploadAvatarPhoto(event, 'groomPhoto')" class="hidden" /></label>
                   </div>
@@ -5549,17 +5647,20 @@
       const currentLang = state.lang || 'id';
       const currentCurrency = state.currency || 'IDR';
       const currentModule = state.activeModule || 'settings';
-      state = getDefaultState();
+      state = getDemoState();
       state.theme = currentTheme;
       state.lang = currentLang;
       state.currency = 'IDR';
       state.activeModule = currentModule;
+      try {
+        localStorage.removeItem(RESET_FLAG_KEY);
+      } catch (e) {}
       if (currentCurrency !== 'IDR') {
         setCurrency(currentCurrency);
         closeModal();
         return;
       }
-      saveState(true);
+      saveState(true, true);
       closeModal();
       renderSidebarAndHeader();
       renderActiveModule();
@@ -5567,6 +5668,7 @@
     }
 
     function openClearDataModal() {
+      const roomCode = syncMeta.roomCode;
       openModal(`
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -5579,6 +5681,13 @@
           Cocok untuk pasangan yang baru mulai mengisi data pernikahan sendiri tanpa perlu menghapus item contoh satu per satu.
         </p>
 
+        ${roomCode ? `
+          <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-800/60 text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <span>Anda sedang terhubung ke <strong>Kode Ruang Pasangan (${esc(roomCode)})</strong>. Jika dilanjutkan, <strong>data di HP pasangan juga akan ikut dibersihkan</strong>.</span>
+          </div>
+        ` : ''}
+
         <div class="space-y-2.5 text-xs">
           <div class="p-3.5 rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 space-y-1.5">
             <div class="font-extrabold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
@@ -5586,10 +5695,12 @@
               <span>Yang DIKOSONGKAN (siap diisi sendiri):</span>
             </div>
             <ul class="list-disc pl-5 space-y-0.5 text-[11px]" style="color: var(--text-sec);">
+              <li><strong>Profil Pasangan</strong> (direset ke netral: <em>Wanita &amp; Pria</em>)</li>
               <li>Pos pengeluaran / budget (Target budget jadi <strong>0</strong>)</li>
               <li>Daftar <strong>Vendor</strong>, <strong>Tamu &amp; RSVP</strong></li>
               <li><strong>Log Tabungan</strong>, <strong>Barang Seserahan</strong> &amp; <strong>Item Mahar</strong></li>
-              <li>Daftar <strong>Panitia Keluarga</strong></li>
+              <li>Daftar <strong>Panitia Keluarga</strong> &amp; kartu <strong>Moodboard</strong></li>
+              <li>Cache data lama di perangkat ini agar tidak tertarik balik</li>
             </ul>
           </div>
 
@@ -5603,7 +5714,7 @@
               <li><strong>Checklist Persiapan</strong> (centang selesai direset)</li>
               <li><strong>Rundown Acara &amp; Preset</strong></li>
               <li><strong>Tema warna &amp; palet Moodboard</strong></li>
-              <li><strong>Daftar Kategori Master</strong> &amp; <strong>Profil Pasangan</strong></li>
+              <li><strong>Daftar Kategori Master</strong></li>
             </ul>
           </div>
         </div>
@@ -5615,9 +5726,8 @@
       `);
     }
 
-    function confirmClearData() {
+    async function confirmClearData() {
       const def = getDefaultState();
-      const preservedProfile = { ...state.profile };
       const preservedTheme = state.theme || 'olive';
       const preservedLang = state.lang || 'id';
       const preservedCurrency = state.currency || 'IDR';
@@ -5630,18 +5740,18 @@
         ? JSON.parse(JSON.stringify(state.customPalettes))
         : JSON.parse(JSON.stringify(PALETTES));
       const preservedActivePaletteId = state.activePaletteId || 'sage_gold';
-      const preservedMoodboardNote = state.moodboardThemeNote || def.moodboardThemeNote;
       const preservedPresetId = state.activePresetId || 'pagi_07';
       const preservedRundown = Array.isArray(state.rundown) && state.rundown.length
         ? JSON.parse(JSON.stringify(state.rundown))
         : JSON.parse(JSON.stringify(RUNDOWN_PRESETS[0].items));
 
-      const resetKuaDocs = (Array.isArray(state.kuaDocs) && state.kuaDocs.length ? state.kuaDocs : def.kuaDocs).map(doc => ({
+      const resetKuaDocs = (Array.isArray(state.kuaDocs) && state.kuaDocs.length ? state.kuaDocs : getDefaultKuaDocsTemplate()).map(doc => ({
         ...doc,
+        fee: 0,
         status: 'Belum Diurus'
       }));
 
-      const resetTasks = (Array.isArray(state.tasks) && state.tasks.length ? state.tasks : def.tasks).map(task => ({
+      const resetTasks = (Array.isArray(state.tasks) && state.tasks.length ? state.tasks : getDefaultTasksTemplate()).map(task => ({
         ...task,
         done: false
       }));
@@ -5656,7 +5766,19 @@
         currency: preservedCurrency,
         activeModule: preservedModule,
         includeSeserahanMaharInBudget: preservedInclude,
-        profile: preservedProfile,
+        profile: {
+          brideName: 'Calon Pengantin Wanita',
+          brideNick: 'Wanita',
+          groomName: 'Calon Pengantin Pria',
+          groomNick: 'Pria',
+          weddingDate: '2027-06-15',
+          weddingTime: '07:00',
+          venueShort: 'Lokasi Acara',
+          venueCity: 'Kota',
+          heroPhoto: DEFAULT_HERO_PHOTO,
+          bridePhoto: '',
+          groomPhoto: ''
+        },
         masterCategories: preservedMasterCats,
         targetBudget: 0,
         plannedGuestCount: 0,
@@ -5681,18 +5803,32 @@
         maharItems: [],
         activePaletteId: preservedActivePaletteId,
         customPalettes: preservedPalettes,
-        moodboardThemeNote: preservedMoodboardNote,
+        moodboardThemeNote: '',
         dresscodeCards: [],
         activePresetId: preservedPresetId,
         rundown: preservedRundown,
-        committee: []
+        committee: [],
+        _updatedAt: Date.now(),
+        _updatedBy: DEVICE_CLIENT_ID
       };
 
-      saveState(true);
+      try {
+        LEGACY_KEYS.forEach(lk => localStorage.removeItem(lk));
+        localStorage.setItem(RESET_FLAG_KEY, '1');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+
       closeModal();
       renderSidebarAndHeader();
       renderActiveModule();
-      showToast('Data berhasil dibersihkan! Template wajib tetap terjaga.');
+
+      if (syncMeta.roomCode) {
+        _hasCompletedInitialPull = true;
+        await pushStateToCoupleRoom(true, true);
+        showToast(`Data lokal & ruang ${syncMeta.roomCode} berhasil dibersihkan!`);
+      } else {
+        showToast('Data berhasil dibersihkan! Siap diisi dari nol.');
+      }
     }
 
     /* ===================================================================== */
@@ -6202,7 +6338,7 @@
       const cur = getActiveCurrency();
       openModal(`
         <div class="flex items-center justify-between"><h3 class="font-serif-ed text-2xl font-bold">Ubah Target Tabungan Nikah</h3><button onclick="closeModal()" class="p-1.5 rounded-full subtle-surface"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-        <form onsubmit="state.savingsGoal = Math.max(1000, Number(document.getElementById('inp-sg').value)||0); saveState(); closeModal(); renderActiveModule(); return false;" class="space-y-3">
+        <form onsubmit="state.savingsGoal = Math.max(0, Number(document.getElementById('inp-sg').value)||0); saveState(); closeModal(); renderActiveModule(); return false;" class="space-y-3">
           <div><label class="block text-xs font-bold mb-1">Target Dana Tabungan Bersama (${cur.symbol})</label><input id="inp-sg" type="number" min="0" step="any" value="${state.savingsGoal}" required class="w-full px-3.5 py-2.5 rounded-xl text-sm font-bold num-clean" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold btn-accent">Simpan Target Tabungan</button>
         </form>
@@ -6285,7 +6421,7 @@
     function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; saveState(); renderActiveModule(); } }
     function addTask(e) {
       e.preventDefault();
-      state.tasks.unshift({ id: 't' + Date.now(), phase: document.getElementById('task-phase').value, title: document.getElementById('task-title').value.trim(), pic: document.getElementById('task-pic').value.trim() || 'Salsa & Rafli', done: false });
+      state.tasks.unshift({ id: 't' + Date.now(), phase: document.getElementById('task-phase').value, title: document.getElementById('task-title').value.trim(), pic: document.getElementById('task-pic').value.trim() || 'Calon Pengantin', done: false });
       ui.timelineDrawerOpen = false;
       saveState(); renderActiveModule();
     }
@@ -6596,7 +6732,7 @@
                 purchaseDate: it.purchaseDate || '',
                 price: it.price !== undefined ? Number(it.price) || 0 : (Number(it.actual) || Number(it.budget) || 0)
               }))
-            : def.seserahan;
+            : [];
           const mergedCats = Array.isArray(parsed.masterCategories) && parsed.masterCategories.length
             ? Array.from(new Set([...parsed.masterCategories, 'Seserahan', 'Mahar']))
             : def.masterCategories;
@@ -6604,14 +6740,14 @@
             ? Boolean(parsed.includeSeserahanMaharInBudget)
             : def.includeSeserahanMaharInBudget;
           const tBdg = Number(parsed.targetBudget) || 0;
-          const pGuests = parsed.plannedGuestCount !== undefined ? Number(parsed.plannedGuestCount) : def.plannedGuestCount;
+          const pGuests = parsed.plannedGuestCount !== undefined ? Number(parsed.plannedGuestCount) : 0;
           const mainCatBudgets = (parsed.categoryBudgets && typeof parsed.categoryBudgets === 'object' && Object.keys(parsed.categoryBudgets).length > 0)
             ? parsed.categoryBudgets
             : computeSmartWeddingBudgetSplit(tBdg, pGuests, mergedCats, incFlag);
 
           const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-            parsed.expenses || def.expenses,
-            parsed.vendors || def.vendors
+            parsed.expenses || [],
+            parsed.vendors || []
           );
 
           state = {
@@ -6619,7 +6755,10 @@
             ...parsed,
             expenses: normExp,
             vendors: normVen,
-            guests: normalizeGuestsList(parsed.guests || def.guests),
+            guests: normalizeGuestsList(parsed.guests || []),
+            savingsLogs: Array.isArray(parsed.savingsLogs) ? parsed.savingsLogs : [],
+            maharItems: Array.isArray(parsed.maharItems) ? parsed.maharItems : [],
+            committee: Array.isArray(parsed.committee) ? parsed.committee : [],
             currency: CURRENCY_CONFIG[parsed.currency] ? parsed.currency : 'IDR',
             targetBudget: tBdg,
             plannedGuestCount: pGuests,
@@ -6627,13 +6766,13 @@
             includeSeserahanMaharInBudget: incFlag,
             seserahanPlafon: { ...def.seserahanPlafon, ...(parsed.seserahanPlafon || {}) },
             seserahanCatBudgets: {
-              wanita: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.wanita) ? parsed.seserahanCatBudgets.wanita : def.seserahanCatBudgets.wanita,
-              pria: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.pria) ? parsed.seserahanCatBudgets.pria : def.seserahanCatBudgets.pria
+              wanita: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.wanita) ? parsed.seserahanCatBudgets.wanita : {},
+              pria: (parsed.seserahanCatBudgets && parsed.seserahanCatBudgets.pria) ? parsed.seserahanCatBudgets.pria : {}
             },
             seserahan: normSes,
             customPalettes: Array.isArray(parsed.customPalettes) && parsed.customPalettes.length ? parsed.customPalettes : def.customPalettes,
             moodboardThemeNote: parsed.moodboardThemeNote !== undefined ? parsed.moodboardThemeNote : def.moodboardThemeNote,
-            dresscodeCards: Array.isArray(parsed.dresscodeCards) ? parsed.dresscodeCards : migrateMoodboardCards(parsed.dresscodeCards),
+            dresscodeCards: Array.isArray(parsed.dresscodeCards) ? migrateMoodboardCards(parsed.dresscodeCards) : [],
             profile: { ...def.profile, ...(parsed.profile || {}) },
             masterCategories: mergedCats
           };
