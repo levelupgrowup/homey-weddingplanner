@@ -231,6 +231,7 @@
       color: var(--text-main);
       border: 1px solid var(--border);
     }
+    /* iOS/Safari fix: prevent date/time/select/input from overflowing or overlapping grid siblings */
     input[type="date"], input[type="time"], select, input {
       min-width: 0;
       max-width: 100%;
@@ -475,35 +476,10 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    const STORAGE_KEY = 'homey_planner_v71_data';
-    const SYNC_META_KEY = 'homey_planner_v71_sync_meta';
-    const RESET_FLAG_KEY = 'homey_planner_v71_has_reset';
-    const LEGACY_KEYS = [
-      'homey_planner_v70_data',
-      'homey_planner_v69_data',
-      'homey_planner_v68_data',
-      'homey_planner_v67_data',
-      'homey_planner_v66_data',
-      'homey_planner_v65_data',
-      'homey_planner_v64_data',
-      'homey_planner_v63_data',
-      'homey_planner_v62_data',
-      'homey_planner_v61_data',
-      'homey_planner_v60_data'
-    ];
-    const LEGACY_SYNC_KEYS = [
-      'homey_planner_v70_sync_meta',
-      'homey_planner_v69_sync_meta',
-      'homey_planner_v68_sync_meta',
-      'homey_planner_v67_sync_meta',
-      'homey_planner_v66_sync_meta',
-      'homey_planner_v65_sync_meta',
-      'homey_planner_v64_sync_meta',
-      'homey_planner_v63_sync_meta',
-      'homey_planner_v62_sync_meta',
-      'homey_planner_v61_sync_meta',
-      'homey_planner_v60_sync_meta'
-    ];
+    /* Strictly isolated storage keys (NO LEGACY_KEYS / LEGACY_SYNC_KEYS fallback reading) */
+    const STORAGE_KEY = 'homey_planner_v72_data';
+    const SYNC_META_KEY = 'homey_planner_v72_sync_meta';
+    const RESET_FLAG_KEY = 'homey_planner_v72_has_reset';
     const DEFAULT_HERO_PHOTO = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=80';
 
     /* ===================================================================== */
@@ -890,15 +866,10 @@
     let _fbRoomRef = null;
     let _fbAttachedCode = '';
 
+    /* Strictly read ONLY from v72 SYNC_META_KEY (NO legacy fallback) */
     function loadSyncMeta() {
       try {
-        let raw = localStorage.getItem(SYNC_META_KEY);
-        if (!raw) {
-          for (const lk of LEGACY_SYNC_KEYS) {
-            const found = localStorage.getItem(lk);
-            if (found) { raw = found; break; }
-          }
-        }
+        const raw = localStorage.getItem(SYNC_META_KEY);
         const parsed = raw ? JSON.parse(raw) : {};
         return {
           roomCode: parsed.roomCode || '',
@@ -1158,6 +1129,7 @@
       }
     }
 
+    /* Strict empty-array preservation: never fall back to demo/default arrays */
     function applyRemoteState(remoteData) {
       if (!remoteData || typeof remoteData !== 'object') return;
       _isApplyingRemote = true;
@@ -1170,7 +1142,7 @@
               purchaseDate: it.purchaseDate || '',
               price: it.price !== undefined ? Number(it.price) || 0 : (Number(it.actual) || Number(it.budget) || 0)
             }))
-          : def.seserahan;
+          : [];
         const mergedCats = Array.isArray(remoteData.masterCategories) && remoteData.masterCategories.length
           ? Array.from(new Set([...remoteData.masterCategories, 'Seserahan', 'Mahar']))
           : def.masterCategories;
@@ -1182,8 +1154,8 @@
         const currentTab = state.activeModule;
 
         const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-          remoteData.expenses || [],
-          remoteData.vendors || []
+          Array.isArray(remoteData.expenses) ? remoteData.expenses : [],
+          Array.isArray(remoteData.vendors) ? remoteData.vendors : []
         );
 
         state = {
@@ -1191,7 +1163,7 @@
           ...remoteData,
           expenses: normExp,
           vendors: normVen,
-          guests: normalizeGuestsList(remoteData.guests || []),
+          guests: normalizeGuestsList(Array.isArray(remoteData.guests) ? remoteData.guests : []),
           savingsLogs: Array.isArray(remoteData.savingsLogs) ? remoteData.savingsLogs : [],
           maharItems: Array.isArray(remoteData.maharItems) ? remoteData.maharItems : [],
           committee: Array.isArray(remoteData.committee) ? remoteData.committee : [],
@@ -1199,19 +1171,19 @@
           currency: CURRENCY_CONFIG[remoteData.currency] ? remoteData.currency : (state.currency || 'IDR'),
           targetBudget: tBdg,
           plannedGuestCount: pGuests,
-          categoryBudgets: (remoteData.categoryBudgets && Object.keys(remoteData.categoryBudgets).length)
+          categoryBudgets: (remoteData.categoryBudgets && typeof remoteData.categoryBudgets === 'object')
             ? remoteData.categoryBudgets
             : computeSmartWeddingBudgetSplit(tBdg, pGuests, mergedCats, incFlag),
           includeSeserahanMaharInBudget: incFlag,
           seserahanPlafon: { ...def.seserahanPlafon, ...(remoteData.seserahanPlafon || {}) },
           seserahanCatBudgets: {
-            wanita: (remoteData.seserahanCatBudgets && remoteData.seserahanCatBudgets.wanita) ? remoteData.seserahanCatBudgets.wanita : def.seserahanCatBudgets.wanita,
-            pria: (remoteData.seserahanCatBudgets && remoteData.seserahanCatBudgets.pria) ? remoteData.seserahanCatBudgets.pria : def.seserahanCatBudgets.pria
+            wanita: (remoteData.seserahanCatBudgets && remoteData.seserahanCatBudgets.wanita) ? remoteData.seserahanCatBudgets.wanita : {},
+            pria: (remoteData.seserahanCatBudgets && remoteData.seserahanCatBudgets.pria) ? remoteData.seserahanCatBudgets.pria : {}
           },
           seserahan: normSes,
           customPalettes: Array.isArray(remoteData.customPalettes) && remoteData.customPalettes.length ? remoteData.customPalettes : def.customPalettes,
-          moodboardThemeNote: remoteData.moodboardThemeNote !== undefined ? remoteData.moodboardThemeNote : def.moodboardThemeNote,
-          dresscodeCards: Array.isArray(remoteData.dresscodeCards) ? remoteData.dresscodeCards : [],
+          moodboardThemeNote: remoteData.moodboardThemeNote !== undefined ? remoteData.moodboardThemeNote : '',
+          dresscodeCards: Array.isArray(remoteData.dresscodeCards) ? migrateMoodboardCards(remoteData.dresscodeCards) : [],
           profile: { ...def.profile, ...(remoteData.profile || {}) },
           masterCategories: mergedCats
         };
@@ -1981,17 +1953,10 @@
       return { expenses, vendors };
     }
 
+    /* Strictly read ONLY from v72 STORAGE_KEY (NO legacy fallback) & preserve empty arrays */
     function loadState() {
       try {
-        let raw = localStorage.getItem(STORAGE_KEY);
-        const hasResetFlag = localStorage.getItem(RESET_FLAG_KEY) === '1';
-
-        if (!raw && !hasResetFlag) {
-          for (const legacy of LEGACY_KEYS) {
-            const found = localStorage.getItem(legacy);
-            if (found) { raw = found; break; }
-          }
-        }
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return getDefaultState();
         const parsed = JSON.parse(raw);
         const def = getDefaultState();
@@ -2026,8 +1991,8 @@
           : computeSmartWeddingBudgetSplit(tBdg, pGuests, mergedCats, incFlag);
 
         const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-          parsed.expenses || [],
-          parsed.vendors || []
+          Array.isArray(parsed.expenses) ? parsed.expenses : [],
+          Array.isArray(parsed.vendors) ? parsed.vendors : []
         );
 
         return {
@@ -2035,7 +2000,7 @@
           ...parsed,
           expenses: normExp,
           vendors: normVen,
-          guests: normalizeGuestsList(parsed.guests || []),
+          guests: normalizeGuestsList(Array.isArray(parsed.guests) ? parsed.guests : []),
           savingsLogs: Array.isArray(parsed.savingsLogs) ? parsed.savingsLogs : [],
           maharItems: Array.isArray(parsed.maharItems) ? parsed.maharItems : [],
           committee: Array.isArray(parsed.committee) ? parsed.committee : [],
@@ -2048,7 +2013,7 @@
           seserahanCatBudgets: catBudgetsMerged,
           seserahan: normSes,
           customPalettes: Array.isArray(parsed.customPalettes) && parsed.customPalettes.length ? parsed.customPalettes : def.customPalettes,
-          moodboardThemeNote: parsed.moodboardThemeNote !== undefined ? parsed.moodboardThemeNote : def.moodboardThemeNote,
+          moodboardThemeNote: parsed.moodboardThemeNote !== undefined ? parsed.moodboardThemeNote : '',
           dresscodeCards: Array.isArray(parsed.dresscodeCards) ? migrateMoodboardCards(parsed.dresscodeCards) : [],
           profile: { ...def.profile, ...(parsed.profile || {}) },
           masterCategories: mergedCats,
@@ -5700,7 +5665,6 @@
               <li>Daftar <strong>Vendor</strong>, <strong>Tamu &amp; RSVP</strong></li>
               <li><strong>Log Tabungan</strong>, <strong>Barang Seserahan</strong> &amp; <strong>Item Mahar</strong></li>
               <li>Daftar <strong>Panitia Keluarga</strong> &amp; kartu <strong>Moodboard</strong></li>
-              <li>Cache data lama di perangkat ini agar tidak tertarik balik</li>
             </ul>
           </div>
 
@@ -5813,7 +5777,6 @@
       };
 
       try {
-        LEGACY_KEYS.forEach(lk => localStorage.removeItem(lk));
         localStorage.setItem(RESET_FLAG_KEY, '1');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
@@ -6746,8 +6709,8 @@
             : computeSmartWeddingBudgetSplit(tBdg, pGuests, mergedCats, incFlag);
 
           const { expenses: normExp, vendors: normVen } = normalizeLegacyVendorsAndExpenses(
-            parsed.expenses || [],
-            parsed.vendors || []
+            Array.isArray(parsed.expenses) ? parsed.expenses : [],
+            Array.isArray(parsed.vendors) ? parsed.vendors : []
           );
 
           state = {
@@ -6755,7 +6718,7 @@
             ...parsed,
             expenses: normExp,
             vendors: normVen,
-            guests: normalizeGuestsList(parsed.guests || []),
+            guests: normalizeGuestsList(Array.isArray(parsed.guests) ? parsed.guests : []),
             savingsLogs: Array.isArray(parsed.savingsLogs) ? parsed.savingsLogs : [],
             maharItems: Array.isArray(parsed.maharItems) ? parsed.maharItems : [],
             committee: Array.isArray(parsed.committee) ? parsed.committee : [],
@@ -6771,7 +6734,7 @@
             },
             seserahan: normSes,
             customPalettes: Array.isArray(parsed.customPalettes) && parsed.customPalettes.length ? parsed.customPalettes : def.customPalettes,
-            moodboardThemeNote: parsed.moodboardThemeNote !== undefined ? parsed.moodboardThemeNote : def.moodboardThemeNote,
+            moodboardThemeNote: parsed.moodboardThemeNote !== undefined ? parsed.moodboardThemeNote : '',
             dresscodeCards: Array.isArray(parsed.dresscodeCards) ? migrateMoodboardCards(parsed.dresscodeCards) : [],
             profile: { ...def.profile, ...(parsed.profile || {}) },
             masterCategories: mergedCats
