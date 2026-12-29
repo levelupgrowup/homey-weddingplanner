@@ -476,10 +476,42 @@
       measurementId: "G-QGMTZ8LS4E"
     };
 
-    /* Strictly isolated storage keys (NO LEGACY_KEYS / LEGACY_SYNC_KEYS fallback reading) */
-    const STORAGE_KEY = 'homey_planner_v72_data';
-    const SYNC_META_KEY = 'homey_planner_v72_sync_meta';
-    const RESET_FLAG_KEY = 'homey_planner_v72_has_reset';
+    /* ===================================================================== */
+    /* PERMANENT VERSION-INDEPENDENT STORAGE KEYS & SAFE ONE-TIME MIGRATION  */
+    /* ===================================================================== */
+    const STORAGE_KEY = 'homey_planner_data';
+    const SYNC_META_KEY = 'homey_planner_sync_meta';
+    const RESET_FLAG_KEY = 'homey_planner_has_reset';
+    const LEGACY_KEYS = [
+      'homey_planner_v72_data',
+      'homey_planner_v71_data',
+      'homey_planner_v70_data',
+      'homey_planner_v69_data',
+      'homey_planner_v68_data',
+      'homey_planner_v67_data',
+      'homey_planner_v66_data',
+      'homey_planner_v65_data',
+      'homey_planner_v64_data',
+      'homey_planner_v63_data',
+      'homey_planner_v62_data',
+      'homey_planner_v61_data',
+      'homey_planner_v60_data'
+    ];
+    const LEGACY_SYNC_KEYS = [
+      'homey_planner_v72_sync_meta',
+      'homey_planner_v71_sync_meta',
+      'homey_planner_v70_sync_meta',
+      'homey_planner_v69_sync_meta',
+      'homey_planner_v68_sync_meta',
+      'homey_planner_v67_sync_meta',
+      'homey_planner_v66_sync_meta',
+      'homey_planner_v65_sync_meta',
+      'homey_planner_v64_sync_meta',
+      'homey_planner_v63_sync_meta',
+      'homey_planner_v62_sync_meta',
+      'homey_planner_v61_sync_meta',
+      'homey_planner_v60_sync_meta'
+    ];
     const DEFAULT_HERO_PHOTO = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=80';
 
     /* ===================================================================== */
@@ -866,10 +898,24 @@
     let _fbRoomRef = null;
     let _fbAttachedCode = '';
 
-    /* Strictly read ONLY from v72 SYNC_META_KEY (NO legacy fallback) */
+    /* Safe one-time migration into permanent SYNC_META_KEY (does NOT delete legacy keys) */
     function loadSyncMeta() {
       try {
-        const raw = localStorage.getItem(SYNC_META_KEY);
+        let raw = localStorage.getItem(SYNC_META_KEY);
+        const hasResetFlag = localStorage.getItem(RESET_FLAG_KEY) === '1';
+
+        if (!raw && !hasResetFlag) {
+          for (const lk of LEGACY_SYNC_KEYS) {
+            const found = localStorage.getItem(lk);
+            if (found) {
+              raw = found;
+              try {
+                localStorage.setItem(SYNC_META_KEY, found);
+              } catch (e) {}
+              break;
+            }
+          }
+        }
         const parsed = raw ? JSON.parse(raw) : {};
         return {
           roomCode: parsed.roomCode || '',
@@ -1953,10 +1999,24 @@
       return { expenses, vendors };
     }
 
-    /* Strictly read ONLY from v72 STORAGE_KEY (NO legacy fallback) & preserve empty arrays */
+    /* Safe one-time migration into permanent STORAGE_KEY (does NOT delete legacy keys) & strict empty-array preservation */
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        let raw = localStorage.getItem(STORAGE_KEY);
+        const hasResetFlag = localStorage.getItem(RESET_FLAG_KEY) === '1';
+
+        if (!raw && !hasResetFlag) {
+          for (const lk of LEGACY_KEYS) {
+            const found = localStorage.getItem(lk);
+            if (found) {
+              raw = found;
+              try {
+                localStorage.setItem(STORAGE_KEY, found);
+              } catch (e) {}
+              break;
+            }
+          }
+        }
         if (!raw) return getDefaultState();
         const parsed = JSON.parse(raw);
         const def = getDefaultState();
